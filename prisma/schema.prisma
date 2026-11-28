@@ -1,0 +1,121 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DATABASE_URL_UNPOOLED")
+  extensions = [postgis]
+}
+
+model Field {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  nameEn       String
+  nameAr       String
+  region       String
+  soilType     String   @default("qena_loam") // toshka_sand | qena_loam | delta_clay
+  cropType     String   @default("Corn")      // Wheat | Corn | Rice | Sugarcane | Unclassified
+  polygonJson  Json     // GeoJSON Polygon { type: "Polygon", coordinates: number[][][] }
+  geom         Unsupported("geometry(Polygon, 4326)")?
+  areaHectares Float
+  areaFeddans  Float
+  centroidLat  Float
+  centroidLng  Float
+  isPreset     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  snapshots   SatelliteSnapshot[]
+  iotNodes    IotNode[]
+  iotReadings IotReading[]
+
+  @@index([soilType])
+  @@index([isPreset])
+}
+
+model SatelliteSnapshot {
+  id               String   @id @default(cuid())
+  fieldId          String
+  field            Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  s1PassDate       String
+  s2PassDate       String
+  orbitNumber      Int
+  source           String   // gee_live | analytical_fallback
+  modelSource      String   // analytical_wcm | ml_service
+  sigma0VvDb       Float
+  sigma0VhDb       Float
+  incidenceDeg     Float
+  ndvi             Float
+  ndwi             Float
+  cloudCoverPct    Float
+  vsmM3M3          Float
+  cropStressIndex  Int
+  irrigationMm     Float
+  predictedCrop    String
+  tileLayersJson   Json
+  timeSeriesJson   Json
+  fullResponseJson Json
+  createdAt        DateTime @default(now())
+
+  @@unique([fieldId, s1PassDate, modelSource])
+  @@index([fieldId, createdAt])
+}
+
+model IotNode {
+  id              String   @id @default(cuid())
+  nodeCode        String   @unique
+  fieldId         String
+  field           Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  name            String
+  lat             Float
+  lng             Float
+  probeType       String   @default("FDR 70MHz 3-Tine")
+  linkProtocol    String   @default("LoRaWAN 868.1 MHz")
+  firmwareVersion String   @default("v1.4.2-ece")
+  batteryPct      Int      @default(94)
+  status          String   @default("online") // online | sleep | offline
+  lastSeenAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  readings IotReading[]
+
+  @@index([fieldId])
+}
+
+model IotReading {
+  id               String   @id @default(cuid())
+  nodeId           String
+  node             IotNode  @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  fieldId          String
+  field            Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  recordedAt       DateTime @default(now())
+  vsmIot           Float
+  permittivityReal Float
+  soilTempC        Float
+  ecSalinityDsM    Float
+  batteryPct       Int
+  matchedRadarVsm  Float?
+  matchedSigma0Vv  Float?
+  matchedNdvi      Float?
+  rawPayload       Json?
+
+  @@index([fieldId, recordedAt])
+  @@index([nodeId, recordedAt])
+}
+
+model CalibrationProfile {
+  id          String   @id @default(cuid())
+  soilType    String   @unique // toshka_sand | qena_loam | delta_clay
+  coeffA      Float
+  coeffB      Float
+  coeffC      Float
+  coeffD      Float
+  rmse        Float
+  rSquared    Float
+  sampleCount Int
+  updatedAt   DateTime @updatedAt
+}
+

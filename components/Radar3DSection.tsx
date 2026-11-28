@@ -14,25 +14,74 @@ import {
   Activity,
 } from "lucide-react";
 
-interface Radar3DSectionProps {
-  lang: "en" | "ar";
+export interface LiveFieldTwinContext {
+  fieldNameEn: string;
+  fieldNameAr: string;
+  region: string;
+  areaHectares: number;
+  areaFeddans: number;
+  cropType: string;
+  soilType: "toshka_sand" | "qena_loam" | "delta_clay";
+  s1PassDate: string;
+  source: "gee_live" | "analytical_fallback";
+  moistureMv: number;
+  ndvi: number;
+  sigma0_vv: number;
+  sigma0_vh: number;
 }
 
-export default function Radar3DSection({ lang }: Radar3DSectionProps) {
+interface Radar3DSectionProps {
+  lang: "en" | "ar";
+  liveField?: LiveFieldTwinContext | null;
+}
+
+export default function Radar3DSection({ lang, liveField }: Radar3DSectionProps) {
   const isAr = lang === "ar";
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const worldGroupRef = useRef<THREE.Group | null>(null);
 
+  const initialStage: "tillering" | "jointing" | "heading" = liveField
+    ? liveField.ndvi < 0.42
+      ? "tillering"
+      : liveField.ndvi > 0.68
+      ? "heading"
+      : "jointing"
+    : "jointing";
+
+  const initialRoughness: "smooth" | "plowed" | "rough" = liveField
+    ? liveField.soilType === "toshka_sand"
+      ? "smooth"
+      : liveField.soilType === "delta_clay"
+      ? "rough"
+      : "plowed"
+    : "plowed";
+
   const [activeLayer, setActiveLayer] = useState<"natural" | "radar" | "moisture" | "ndvi" | "xray">("natural");
   const [lightingMode, setLightingMode] = useState<"day" | "golden" | "night">("day");
-  const [moistureValue, setMoistureValue] = useState<number>(0.28);
-  const [cropStage, setCropStage] = useState<"tillering" | "jointing" | "heading">("jointing");
-  const [surfaceRoughness, setSurfaceRoughness] = useState<"smooth" | "plowed" | "rough">("plowed");
+  const [moistureValue, setMoistureValue] = useState<number>(liveField?.moistureMv ?? 0.28);
+  const [cropStage, setCropStage] = useState<"tillering" | "jointing" | "heading">(initialStage);
+  const [surfaceRoughness, setSurfaceRoughness] = useState<"smooth" | "plowed" | "rough">(initialRoughness);
   const [cameraView, setCameraView] = useState<"orbit" | "field" | "roots" | "isometric">("isometric");
   const [autoRotate, setAutoRotate] = useState<boolean>(true);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
+
+  // Sync live satellite readings when switching fields inside /app/fields/[id]/twin
+  useEffect(() => {
+    if (!liveField) return;
+    setMoistureValue(Math.max(0.05, Math.min(0.45, liveField.moistureMv)));
+    setCropStage(
+      liveField.ndvi < 0.42 ? "tillering" : liveField.ndvi > 0.68 ? "heading" : "jointing"
+    );
+    setSurfaceRoughness(
+      liveField.soilType === "toshka_sand"
+        ? "smooth"
+        : liveField.soilType === "delta_clay"
+        ? "rough"
+        : "plowed"
+    );
+  }, [liveField]);
 
   const telemetry = useMemo(() => {
     const roughnessOffset = surfaceRoughness === "smooth" ? -1.8 : surfaceRoughness === "rough" ? 2.4 : 0;
@@ -164,7 +213,7 @@ export default function Radar3DSection({ lang }: Radar3DSectionProps) {
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
 
     const ambientIntensity =
@@ -760,11 +809,11 @@ export default function Radar3DSection({ lang }: Radar3DSectionProps) {
     container.addEventListener("touchend", onTouchEnd);
 
     let animId: number;
-    const clock = new THREE.Clock();
+    const startTimeMs = performance.now();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startTimeMs) * 0.001;
 
       satGroup.position.x = Math.sin(t * 0.25) * 2.2 - 1.0;
       satGroup.position.z = Math.cos(t * 0.18) * 1.8 - 1.0;
@@ -851,13 +900,25 @@ export default function Radar3DSection({ lang }: Radar3DSectionProps) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 pb-8 sm:pb-10 border-b border-teal/15">
         <div className="max-w-3xl">
           <span className="font-mono text-xs text-teal font-semibold uppercase tracking-widest block mb-2">
-            {isAr ? "التوأم الرقمي ثلاثي الأبعاد • محاكاة الفيزياء الرادارية" : "INTERACTIVE 3D DIGITAL TWIN • C-BAND SAR PHYSICS"}
+            {liveField
+              ? `HYDRATED 3D DIGITAL TWIN • ${liveField.source === "gee_live" ? "COPERNICUS GEE LIVE" : "WCM CALIBRATED PASS"} • ${liveField.s1PassDate}`
+              : isAr
+              ? "التوأم الرقمي ثلاثي الأبعاد • محاكاة الفيزياء الرادارية"
+              : "INTERACTIVE 3D DIGITAL TWIN • C-BAND SAR PHYSICS"}
           </span>
           <h2 className="text-2xl sm:text-5xl font-bold tracking-tight text-pine font-sans">
-            {isAr ? "نموذج المحاكاة ثلاثي الأبعاد للتربة والرادار" : "3D Microwave Radar & Corn Field Simulation"}
+            {liveField
+              ? isAr
+                ? liveField.fieldNameAr
+                : liveField.fieldNameEn
+              : isAr
+              ? "نموذج المحاكاة ثلاثي الأبعاد للتربة والرادار"
+              : "3D Microwave Radar & Corn Field Simulation"}
           </h2>
           <p className="text-sm sm:text-lg text-pine/75 mt-3 leading-relaxed font-sans max-w-2xl">
-            {isAr
+            {liveField
+              ? `${liveField.region} • ${liveField.cropType} • ${liveField.areaHectares} ha (${liveField.areaFeddans} feddans). Hydrated from Sentinel-1 σ⁰_VV = ${liveField.sigma0_vv} dB, S2 NDVI = ${liveField.ndvi}, VSM mᵥ = ${liveField.moistureMv} m³/m³. Adjust the moisture slider below to simulate irrigation scenarios.`
+              : isAr
               ? "استكشف تفاعل موجات Sentinel-1 الميكروية (٥.٤٠٥ جيجاهرتز) مع حقول الذرة ومنطقة الجذور (٠–٥ سم)، مع معايرة مجسات إنترنت الأشياء الميدانية."
               : "Drag to orbit, switch spectral & radar layers, and adjust root-zone moisture to observe Sentinel-1 C-band penetration across Egyptian corn plots."}
           </p>

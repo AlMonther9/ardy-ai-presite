@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Menu, X } from "lucide-react";
+import Link from "next/link";
+import { Menu, X, Satellite } from "lucide-react";
 import { ArdyTreeArchLineArt } from "./LineArt";
 
 interface NavbarProps {
@@ -59,9 +60,17 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
             </span>
           </button>
 
+          <Link
+            href="/app"
+            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-[14px] bg-lime text-pine hover:bg-pine hover:text-lime text-xs font-bold tracking-wide uppercase shadow-sm transition-all cursor-pointer whitespace-nowrap"
+          >
+            <Satellite className="w-3.5 h-3.5" />
+            <span>{isAr ? "تشغيل المنصة الحية" : "Launch Field Console"}</span>
+          </Link>
+
           <a
             href="mailto:almonther.art@gmail.com?subject=Inquiry:%20ARDY-AI%20Research%20&%20Partnership"
-            className="hidden sm:inline-flex btn-primary items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-medium tracking-wide uppercase shadow-sm cursor-pointer whitespace-nowrap"
+            className="hidden xl:inline-flex btn-primary items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-medium tracking-wide uppercase shadow-sm cursor-pointer whitespace-nowrap"
           >
             <ArdyTreeArchLineArt className="w-4 h-4 text-lime" />
             <span>{isAr ? "تواصل معنا" : "Partner with us"}</span>
@@ -94,6 +103,15 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
               </a>
             ))}
           </nav>
+
+          <Link
+            href="/app"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[14px] bg-lime text-pine font-bold text-xs tracking-wide uppercase shadow-sm"
+          >
+            <Satellite className="w-4 h-4" />
+            <span>{isAr ? "تشغيل منصة الحقول الحية (GEE)" : "Launch Field Console →"}</span>
+          </Link>
 
           <a
             href="mailto:almonther.art@gmail.com?subject=Inquiry:%20ARDY-AI%20Research%20&%20Partnership"

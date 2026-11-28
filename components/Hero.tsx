@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, CheckCircle2, Satellite } from "lucide-react";
 import { ArdyTreeArchLineArt } from "./LineArt";
 
 interface HeroProps {
@@ -120,13 +121,21 @@ export default function Hero({ lang }: HeroProps) {
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 sm:px-2 text-xs font-sans text-cream/80">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 sm:px-2 text-xs font-sans text-cream/85">
+                    <Link
+                      href="/app"
+                      className="inline-flex items-center gap-1.5 text-lime hover:text-cream transition-colors font-bold"
+                    >
+                      <Satellite className="w-3.5 h-3.5" />
+                      <span>{isAr ? "افتح منصة الحقول الحية (GEE)" : "Launch Live Field Console"}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <span className="text-cream/30">•</span>
                     <a
                       href="#physics-3d"
                       className="inline-flex items-center gap-1.5 hover:text-lime transition-colors font-medium"
                     >
-                      <span>{isAr ? "استكشف النموذج ثلاثي الأبعاد" : "Explore 3D Simulation"}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>{isAr ? "النموذج ثلاثي الأبعاد" : "3D Simulation"}</span>
                     </a>
                     <span className="text-cream/30">•</span>
                     <a

@@ -18,6 +18,15 @@
 :root {
   --background: #f9f4ee;
   --foreground: #00292d;
+  --in-oklab: ;
+  --in-oklch: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
 }
 
 html {
@@ -97,4 +106,216 @@ body {
 ::selection {
   background-color: #c3db5f;
   color: #00292d;
+}
+
+/* Native <dialog> scroll containment & top-layer styling (modern-web-guidance: dialog) */
+dialog.ardy-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(94vw, 680px);
+  width: 100%;
+  color: #f9f4ee;
+}
+
+dialog.ardy-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ardy-dialog::backdrop {
+  background: rgba(8, 12, 11, 0.66);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Responsive container-query tables (modern-web-guidance: responsive-table) */
+.ardy-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(480px, 72vh);
+  container-type: inline-size;
+  border-radius: 18px;
+}
+
+.ardy-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ardy-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.ardy-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+@container (width < 600px) {
+  .ardy-table,
+  .ardy-table thead,
+  .ardy-table tbody,
+  .ardy-table tr,
+  .ardy-table th,
+  .ardy-table td {
+    display: block;
+  }
+
+  .ardy-table thead {
+    display: none;
+  }
+
+  .ardy-table tr {
+    margin-block-end: 0.85rem;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .ardy-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    text-align: start;
+  }
+
+  .ardy-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .ardy-table td::before {
+    content: var(--cell-label) ": ";
+    font-weight: 600;
+    opacity: 0.65;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+/* Modern Frosted Smoked-Glass System (Full-Bleed Satellite Overlays) */
+.ardy-glass-header {
+  background: linear-gradient(
+    to bottom var(--in-oklab),
+    rgba(14, 18, 17, 0.74),
+    rgba(14, 18, 17, 0.58)
+  );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.ardy-glass-panel {
+  background: linear-gradient(
+    160deg var(--in-oklab),
+    rgba(18, 22, 21, 0.56),
+    rgba(11, 14, 14, 0.68)
+  );
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.46),
+    0 4px 16px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+.ardy-glass-floating {
+  background: linear-gradient(
+    165deg var(--in-oklab),
+    rgba(17, 21, 20, 0.72),
+    rgba(11, 14, 13, 0.80)
+  );
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.52),
+    0 6px 18px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.ardy-glass-card {
+  background: rgba(15, 19, 18, 0.40);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.ardy-glass-pill {
+  background: rgba(15, 19, 18, 0.58);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.36),
+    0 2px 8px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* Accessible thin dark-glass scrollbar (modern-web-guidance: customize-scrollbar-color-and-thickness) */
+.ardy-glass-scroll {
+  --scrollbar-thumb: rgba(249, 244, 238, 0.38);
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .ardy-glass-scroll {
+    scrollbar-width: auto;
+  }
+  .ardy-glass-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .ardy-glass-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  .ardy-glass-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* MapLibre GL ARDY-AI Smoked-Glass Controls */
+.maplibregl-ctrl-attrib {
+  background: rgba(14, 18, 17, 0.58) !important;
+  backdrop-filter: blur(12px);
+  color: rgba(249, 244, 238, 0.72) !important;
+  font-size: 10px !important;
+  border-radius: 8px 0 0 0 !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #c3db5f !important;
+}
+.maplibregl-ctrl-group {
+  background: rgba(14, 18, 17, 0.60) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+.maplibregl-ctrl-group button {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.maplibregl-ctrl-group button:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+.maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
+  filter: invert(96%) sepia(8%) saturate(300%) hue-rotate(340deg) brightness(104%);
 }

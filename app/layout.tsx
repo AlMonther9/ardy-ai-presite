@@ -75,9 +75,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={`${inter.variable} ${cairo.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans bg-cream text-pine selection:bg-lime selection:text-pine">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col font-sans bg-cream text-pine selection:bg-lime selection:text-pine"
+      >
         {children}
       </body>
     </html>
