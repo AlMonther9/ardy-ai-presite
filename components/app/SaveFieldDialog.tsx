@@ -114,7 +114,7 @@ export default function SaveFieldDialog({
         <div className="px-6 py-5 border-b border-white/[0.11] flex items-center justify-between gap-4">
           <div>
             <span className="font-mono text-[11px] text-lime uppercase tracking-widest block">
-              POSTGIS // REGISTER NEW FARM AOI
+              AOI REGISTRY // NEW FARM PARCEL
             </span>
             <h1 id={titleId} className="text-xl font-bold text-cream mt-0.5 font-sans">
               {isAr ? "حفظ مضلع الحقل الجديد" : "Register Drawn Agricultural Field"}

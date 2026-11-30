@@ -272,12 +272,18 @@ export async function getCachedSnapshot(
         where: { fieldId },
         orderBy: { createdAt: "desc" },
       });
-      if (row && row.createdAt.getTime() >= cutoff) {
+      if (row) {
         const parsed = row.fullResponseJson as unknown as FieldTelemetryResponse;
-        return {
-          ...parsed,
-          metadata: { ...parsed.metadata, cached: true },
-        };
+        const computedTs = parsed?.metadata?.computedAt
+          ? new Date(parsed.metadata.computedAt).getTime()
+          : 0;
+        const freshTs = Math.max(row.createdAt.getTime(), Number.isFinite(computedTs) ? computedTs : 0);
+        if (freshTs >= cutoff) {
+          return {
+            ...parsed,
+            metadata: { ...parsed.metadata, cached: true },
+          };
+        }
       }
     } catch {
       // Fall back to local store
@@ -327,6 +333,7 @@ export async function saveSnapshot(
           tileLayersJson: response.tileLayers as object,
           timeSeriesJson: response.timeSeries as unknown as object,
           fullResponseJson: response as unknown as object,
+          createdAt: new Date(),
         },
         create: {
           fieldId,

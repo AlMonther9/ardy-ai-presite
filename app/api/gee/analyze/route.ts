@@ -38,8 +38,7 @@ export async function POST(req: Request) {
     if (!geeInfo.configured) {
       return NextResponse.json(
         {
-          error:
-            "Google Earth Engine credentials (GEE_SERVICE_ACCOUNT_KEY) are not configured. Real satellite analysis is unavailable.",
+          error: "Live satellite telemetry service is currently unavailable.",
         },
         { status: 503 }
       );

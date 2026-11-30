@@ -1,20 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import {
-  Map,
-  Radar,
-  Radio,
-  ArrowLeft,
-  Settings2,
-  Satellite,
-  Database,
-} from "lucide-react";
-import type { SystemStatusResponse } from "@/types/telemetry";
-import SystemConfigDialog from "./SystemConfigDialog";
+import { Map, Radar, Radio, ArrowLeft, Satellite } from "lucide-react";
 
 interface AppShellProps {
   lang: "en" | "ar";
@@ -27,27 +16,12 @@ interface AppShellProps {
 export default function AppShell({
   lang,
   onToggleLang,
-  activeFieldId = "toshka-sector-4",
+  activeFieldId = "qena-sector-11",
   fullBleed = false,
   children,
 }: AppShellProps) {
   const isAr = lang === "ar";
   const pathname = usePathname();
-  const [status, setStatus] = useState<SystemStatusResponse | null>(null);
-  const [configOpen, setConfigOpen] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/system/status")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: SystemStatusResponse | null) => {
-        if (active && data) setStatus(data);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const navItems = [
     {
@@ -105,18 +79,20 @@ export default function AppShell({
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className={`inline-flex items-center shrink-0 transition-opacity hover:opacity-90 ${
-                fullBleed ? "rounded-xl bg-cream/95 px-2.5 py-1 shadow-sm" : ""
-              }`}
+              className="inline-flex items-center shrink-0 transition-opacity hover:opacity-85"
               aria-label="ARDY-AI Home"
             >
               <Image
-                src="/ardy-logo.png"
+                src={fullBleed ? "/ardy-logo-cream.png" : "/ardy-logo-pine.png"}
                 alt="أرضي ARDY-AI"
-                width={130}
-                height={52}
+                width={148}
+                height={72}
                 priority
-                className={fullBleed ? "h-6 sm:h-7 w-auto object-contain" : "h-8 sm:h-9 w-auto object-contain"}
+                className={
+                  fullBleed
+                    ? "h-7 sm:h-8 w-auto object-contain"
+                    : "h-8 sm:h-9 w-auto object-contain"
+                }
               />
             </Link>
             <span
@@ -170,37 +146,18 @@ export default function AppShell({
             })}
           </nav>
 
-          {/* Right Controls: Live Pipeline Status + Lang + Back */}
+          {/* Right Controls: Clean Satellite Feed Badge + Lang + Back to Showcase */}
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setConfigOpen(true)}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-[11px] font-mono transition-colors cursor-pointer ${
+            <span
+              className={`hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-[11px] font-mono ${
                 fullBleed
-                  ? "bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.13] text-cream"
-                  : "bg-[#111615]/85 hover:bg-[#111615] border border-white/15 text-cream backdrop-blur-md"
+                  ? "bg-white/[0.06] border border-white/[0.12] text-cream/85"
+                  : "bg-sage/25 border border-teal/20 text-pine"
               }`}
-              title="Inspect GEE, PostGIS & AI/ML Adapter Status"
             >
-              <Satellite
-                className={`w-3.5 h-3.5 ${status?.gee.configured ? "text-lime" : "text-amber-300"}`}
-              />
-              <span className="hidden sm:inline font-bold">
-                {status?.gee.configured ? "GEE LIVE" : "GEE OFF"}
-              </span>
-              <span className="hidden lg:inline text-white/25">|</span>
-              <Database
-                className={`hidden lg:inline w-3.5 h-3.5 ${
-                  status?.database.connected ? "text-lime" : "text-sage"
-                }`}
-              />
-              <span className="hidden lg:inline text-cream/80">
-                {status?.database.connected
-                  ? `NEON ${status.database.branch?.toUpperCase() ?? "PG"}`
-                  : "LOCAL"}
-              </span>
-              <Settings2 className="w-3.5 h-3.5 text-cream/60" />
-            </button>
+              <Satellite className={`w-3.5 h-3.5 ${fullBleed ? "text-lime" : "text-teal"}`} />
+              <span className="font-bold">COPERNICUS S1/S2</span>
+            </span>
 
             <button
               type="button"
@@ -240,14 +197,6 @@ export default function AppShell({
       >
         {children}
       </main>
-
-      <SystemConfigDialog
-        open={configOpen}
-        onClose={() => setConfigOpen(false)}
-        status={status}
-        lang={lang}
-      />
     </div>
   );
 }
-

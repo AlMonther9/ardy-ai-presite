@@ -59,8 +59,8 @@ export default function TelemetryDrawer({
             >
               <Activity className="w-3.5 h-3.5" />
               {telemetry.metadata.source === "gee_live"
-                ? "COPERNICUS GEE LIVE"
-                : "GEE UNCONFIGURED"}
+                ? "COPERNICUS S1/S2 LIVE"
+                : "FEED OFFLINE"}
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal/25 border border-teal/40 font-mono text-[11px] text-lime font-semibold">
               <Cpu className="w-3.5 h-3.5" />

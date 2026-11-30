@@ -20,6 +20,7 @@
   --foreground: #00292d;
   --in-oklab: ;
   --in-oklch: ;
+  interpolate-size: allow-keywords;
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
@@ -31,6 +32,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 88px;
   background-color: var(--background);
   color: var(--foreground);
 }
@@ -39,7 +41,7 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), var(--font-cairo), system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Custom scrollbar matching brand palette */
@@ -199,6 +201,247 @@ dialog.ardy-dialog::backdrop {
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+}
+
+/* State-Aware Sticky Floating Glass Navbar (modern-web-guidance: state-aware-sticky-headers) */
+.ardy-nav-wrapper {
+  overflow-anchor: none;
+}
+
+.ardy-nav-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  container-type: scroll-state;
+  container-name: site-navbar;
+}
+
+.ardy-nav-bar {
+  width: 100%;
+  background: rgba(249, 244, 238, 0.90);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(60, 117, 111, 0.15);
+  color: #00292d;
+  transition:
+    background-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ardy-nav-logo-pine {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
+.ardy-nav-logo-cream {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* Smooth Mobile Menu Expansion (modern-web-guidance: animate-to-intrinsic-sizes) */
+.ardy-mobile-drawer {
+  block-size: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    block-size 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.24s ease,
+    visibility 0.34s ease;
+}
+
+.ardy-mobile-drawer.is-open {
+  block-size: auto;
+  opacity: 1;
+  visibility: visible;
+}
+
+.ardy-mobile-drawer-inner {
+  transform: translateY(-8px);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ardy-mobile-drawer.is-open .ardy-mobile-drawer-inner {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ardy-mobile-drawer,
+  .ardy-mobile-drawer-inner {
+    transition: none !important;
+  }
+}
+
+.ardy-nav-link {
+  color: rgba(0, 41, 45, 0.80);
+  transition: color 0.2s ease;
+}
+.ardy-nav-link:hover {
+  color: #3c756f;
+}
+
+.ardy-nav-partner {
+  background: rgba(0, 41, 45, 0.94);
+  color: #f9f4ee;
+  border: 1px solid rgba(0, 41, 45, 0.2);
+}
+.ardy-nav-partner:hover {
+  background: #3c756f;
+}
+
+.ardy-nav-lang {
+  background: rgba(194, 214, 200, 0.25);
+  border: 1px solid rgba(60, 117, 111, 0.28);
+  color: #3c756f;
+}
+.ardy-nav-lang:hover {
+  background: rgba(194, 214, 200, 0.45);
+}
+
+.ardy-nav-menu-btn {
+  background: rgba(249, 244, 238, 0.9);
+  border: 1px solid rgba(60, 117, 111, 0.28);
+  color: #00292d;
+}
+
+@container site-navbar scroll-state(stuck: block-start) {
+  .ardy-nav-shell {
+    padding: 10px 12px 0;
+  }
+
+  .ardy-nav-bar {
+    max-width: 1420px;
+    margin-inline: auto;
+    border-radius: 20px;
+    background: linear-gradient(
+      to bottom var(--in-oklab),
+      rgba(15, 19, 18, 0.82),
+      rgba(12, 16, 15, 0.72)
+    );
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 18px 44px rgba(0, 0, 0, 0.34),
+      0 4px 14px rgba(0, 0, 0, 0.20),
+      inset 0 1px 0 rgba(255, 255, 255, 0.11);
+    color: #f9f4ee;
+  }
+
+  .ardy-nav-logo-pine {
+    opacity: 0;
+  }
+
+  .ardy-nav-logo-cream {
+    opacity: 1;
+  }
+
+  .ardy-nav-link {
+    color: rgba(249, 244, 238, 0.80);
+  }
+  .ardy-nav-link:hover {
+    color: #c3db5f;
+  }
+
+  .ardy-nav-partner {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f9f4ee;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .ardy-nav-partner:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(195, 219, 95, 0.5);
+  }
+
+  .ardy-nav-lang {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f9f4ee;
+  }
+  .ardy-nav-lang:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .ardy-nav-menu-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f9f4ee;
+  }
+}
+
+/* IntersectionObserver fallback for browsers without @container scroll-state() (Firefox / Safari) */
+.ardy-nav-sticky.is-stuck .ardy-nav-shell {
+  padding: 10px 12px 0;
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-bar {
+  max-width: 1420px;
+  margin-inline: auto;
+  border-radius: 20px;
+  background: linear-gradient(
+    to bottom var(--in-oklab),
+    rgba(15, 19, 18, 0.82),
+    rgba(12, 16, 15, 0.72)
+  );
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.34),
+    0 4px 14px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  color: #f9f4ee;
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-logo-pine {
+  opacity: 0;
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-logo-cream {
+  opacity: 1;
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-link {
+  color: rgba(249, 244, 238, 0.80);
+}
+.ardy-nav-sticky.is-stuck .ardy-nav-link:hover {
+  color: #c3db5f;
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-partner {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f9f4ee;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.ardy-nav-sticky.is-stuck .ardy-nav-partner:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(195, 219, 95, 0.5);
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-lang {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f9f4ee;
+}
+.ardy-nav-sticky.is-stuck .ardy-nav-lang:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ardy-nav-sticky.is-stuck .ardy-nav-menu-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f9f4ee;
+}
+
+/* Defer off-screen heavy section rendering (modern-web-guidance: defer-rendering-heavy-content) */
+.ardy-deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 980px;
 }
 
 /* Modern Frosted Smoked-Glass System (Full-Bleed Satellite Overlays) */

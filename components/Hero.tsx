@@ -91,9 +91,9 @@ export default function Hero({ lang }: HeroProps) {
             </p>
 
             {/* Clean Contact & Partnership Input */}
-            <div className="pt-1 sm:pt-2 max-w-md">
+            <div className="pt-1 sm:pt-2 max-w-md space-y-3">
               {!isSubmitted ? (
-                <form onSubmit={handlePartnerSubmit} className="space-y-3">
+                <form onSubmit={handlePartnerSubmit}>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-cream/95 p-2 sm:p-1.5 rounded-2xl sm:rounded-full shadow-xl backdrop-blur-md">
                     <input
                       type="email"
@@ -120,34 +120,9 @@ export default function Hero({ lang }: HeroProps) {
                       <ArrowUpRight className="w-4 h-4 text-lime" />
                     </button>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 sm:px-2 text-xs font-sans text-cream/85">
-                    <Link
-                      href="/app"
-                      className="inline-flex items-center gap-1.5 text-lime hover:text-cream transition-colors font-bold"
-                    >
-                      <Satellite className="w-3.5 h-3.5" />
-                      <span>{isAr ? "افتح منصة الحقول الحية (GEE)" : "Launch Live Field Console"}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                    <span className="text-cream/30">•</span>
-                    <a
-                      href="#physics-3d"
-                      className="inline-flex items-center gap-1.5 hover:text-lime transition-colors font-medium"
-                    >
-                      <span>{isAr ? "النموذج ثلاثي الأبعاد" : "3D Simulation"}</span>
-                    </a>
-                    <span className="text-cream/30">•</span>
-                    <a
-                      href="mailto:almonther.art@gmail.com"
-                      className="hover:text-lime transition-colors font-mono text-[11px]"
-                    >
-                      almonther.art@gmail.com
-                    </a>
-                  </div>
                 </form>
               ) : (
-                <div className="bg-pine/90 border border-teal/40 rounded-2xl p-4 backdrop-blur-md flex items-center gap-3">
+                <div className="ardy-glass-floating rounded-2xl p-4 flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-lime shrink-0" />
                   <div className="text-xs sm:text-sm text-cream font-sans">
                     <strong className="block">
@@ -161,6 +136,33 @@ export default function Hero({ lang }: HeroProps) {
                   </div>
                 </div>
               )}
+
+              {/* Persistent Workspace Links (Always Visible Before & After Submit) */}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-1 sm:px-2 text-xs font-sans text-cream/85">
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-1.5 text-lime hover:text-cream transition-colors font-bold"
+                >
+                  <Satellite className="w-3.5 h-3.5" />
+                  <span>{isAr ? "افتح منصة الحقول الحية" : "Launch Field Console"}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <span className="text-cream/30">•</span>
+                <Link
+                  href="/app/insights"
+                  className="inline-flex items-center gap-1.5 hover:text-lime transition-colors font-semibold"
+                >
+                  <span>{isAr ? "شاشة التحليلات الحية" : "Live Insights Cockpit"}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-lime" />
+                </Link>
+                <span className="text-cream/30">•</span>
+                <a
+                  href="#monitor"
+                  className="inline-flex items-center gap-1.5 hover:text-lime transition-colors font-medium"
+                >
+                  <span>{isAr ? "مرصد GEE المباشر" : "Live GEE Feed"}</span>
+                </a>
+              </div>
             </div>
           </div>
 

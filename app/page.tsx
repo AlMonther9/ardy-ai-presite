@@ -21,7 +21,7 @@ export default function Home() {
   return (
     <main
       dir={isAr ? "rtl" : "ltr"}
-      className="min-h-screen bg-cream text-pine overflow-x-hidden relative flex flex-col justify-between selection:bg-lime selection:text-pine font-sans"
+      className="ardy-nav-wrapper min-h-screen bg-cream text-pine overflow-x-clip relative flex flex-col justify-between selection:bg-lime selection:text-pine font-sans"
     >
       {/* Background Subtle Contour Grid */}
       <div

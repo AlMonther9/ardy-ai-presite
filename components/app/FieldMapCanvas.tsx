@@ -610,9 +610,9 @@ export default function FieldMapCanvas({
               <Satellite className="w-3.5 h-3.5" />
               {telemetry.metadata.source === "gee_live"
                 ? activeGeeTileUrl
-                  ? "GEE LIVE TILE"
-                  : "GEE LIVE DATA"
-                : "GEE UNAVAILABLE"}
+                  ? "SENTINEL-1/2 LIVE"
+                  : "COPERNICUS LIVE"
+                : "FEED OFFLINE"}
             </span>
             <span className="text-cream/65">Orbit {telemetry.metadata.orbitNumber}</span>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   SatelliteRadarBeamLineArt,
   WaterCloudModelLineArt,
@@ -28,9 +29,9 @@ export default function Footer({ lang }: FooterProps) {
           <p className="text-pine/75 leading-relaxed text-xs">
             Sentinel-1 C-Band SAR (f₀ = 5.405 GHz)
             <br />
-            Sentinel-2 Multi-Spectral Optical Fusion
+            Sentinel-2 L2A (SCL Cloud Mask + NDRE)
             <br />
-            Google Earth Engine Cloud Ingestion
+            ECMWF ERA5-Land Soil Thermal (0–7 cm)
             <br />
             10m × 10m Spatial Resolution Matrix
           </p>
@@ -47,11 +48,11 @@ export default function Footer({ lang }: FooterProps) {
           <p className="text-pine/75 leading-relaxed text-xs">
             Volumetric Soil Moisture (mᵥ, 0–5 cm depth)
             <br />
-            Crop Classification (Wheat, Corn, Rice)
+            WCM Decoupling + Pluggable ML Adapter
             <br />
-            Water Stress (NDWI) & Canopy Vigor (NDVI)
+            NDVI, Red-Edge NDRE &amp; NDWI Water Stress
             <br />
-            Water Cloud Model (WCM) Decoupling
+            Live Field Console &amp; Insights Cockpit
           </p>
         </div>
 
@@ -94,24 +95,64 @@ export default function Footer({ lang }: FooterProps) {
         </div>
       </div>
 
-      {/* Bottom Legal & Location */}
-      <div className="max-w-[1600px] mx-auto px-6 sm:px-12 lg:px-16 pb-10 border-t border-teal/15 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-pine/60">
-        <div className="flex flex-col sm:flex-row items-center gap-4">
-          <span className="font-sans font-semibold text-teal">
+      {/* Bottom Legal, Workspace Links & Credit */}
+      <div className="max-w-[1600px] mx-auto px-6 sm:px-12 lg:px-16 pb-10 border-t border-teal/15 pt-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 text-xs text-pine/65">
+        {/* Left: Brand & Coordinates */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-sans font-semibold text-teal whitespace-nowrap">
             {isAr
-              ? "أرضي (ARDY-AI) — الزراعة الدقيقة بالموجات الميكروية"
-              : "ARDY-AI — Precision Agriculture Powered by Microwave Radar"}
+              ? "أرضي (ARDY-AI) — الزراعة الدقيقة بالرادار"
+              : "ARDY-AI — Microwave Precision Agriculture"}
           </span>
-          <span className="hidden sm:inline text-pine/30">|</span>
-          <span className="font-mono text-[11px] text-pine/50">
-            Coordinates: 26.1551° N, 32.7160° E (Qena, Egypt)
+          <span className="hidden sm:inline text-pine/25">•</span>
+          <span className="font-mono text-[11px] text-pine/55 whitespace-nowrap">
+            26.15° N, 32.72° E (Qena, Egypt)
           </span>
         </div>
 
-        <p className="font-mono text-[11px]">
-          © 2026 ARDY-AI (أرضي) • Al-Azhar University ECE • Copernicus Open Data
-          (ESA).
-        </p>
+        {/* Center: Live Workspace Routes */}
+        <nav
+          aria-label="Live application routes"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]"
+        >
+          <Link
+            href="/app"
+            className="font-semibold text-teal hover:text-pine transition-colors whitespace-nowrap"
+          >
+            {isAr ? "لوحة الحقول" : "Field Console"}
+          </Link>
+          <Link
+            href="/app/insights"
+            className="font-semibold text-teal hover:text-pine transition-colors whitespace-nowrap"
+          >
+            {isAr ? "تحليلات الحقل" : "Insights Cockpit"}
+          </Link>
+          <Link
+            href="/app/iot"
+            className="font-semibold text-teal hover:text-pine transition-colors whitespace-nowrap"
+          >
+            {isAr ? "معايرة المجسات" : "IoT Calibration"}
+          </Link>
+        </nav>
+
+        {/* Right: Copyright & Studio Credit */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] lg:justify-end">
+          <span className="whitespace-nowrap">
+            © 2026 ARDY-AI • Al-Azhar ECE
+          </span>
+          <span className="text-pine/25">|</span>
+          <span className="whitespace-nowrap">
+            {isAr ? "تصميم " : "Designed by "}
+            <a
+              href="https://almonther.studio/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans font-semibold text-pine hover:text-teal underline decoration-teal/40 underline-offset-4 transition-colors"
+            >
+              almonther.studio ↗
+            </a>
+          </span>
+        </div>
       </div>
     </footer>
   );

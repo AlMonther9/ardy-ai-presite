@@ -32,7 +32,7 @@ import AppShell from "./AppShell";
 
 const GATEWAY_CURL_SNIPPET = `curl -X POST https://ardy-ai.vercel.app/api/iot/ingest \\
   -H "Content-Type: application/json" \\
-  -H "X-ARDY-Webhook-Secret: $IOT_WEBHOOK_SECRET" \\
+  -H "X-ARDY-Webhook-Secret: <GATEWAY_TOKEN>" \\
   -d '{"nodeCode":"ARDY-QNA-01","fieldId":"qena-sector-11","vsmIot":0.285,"soilTempC":24.6,"ecSalinityDsM":0.9,"batteryPct":96}'`;
 
 export default function IotCalibrationClient() {
@@ -44,7 +44,6 @@ export default function IotCalibrationClient() {
   const [nodes, setNodes] = useState<IotNodeRecord[]>([]);
   const [readings, setReadings] = useState<IotReadingRecord[]>([]);
   const [calibration, setCalibration] = useState<CalibrationSummary | null>(null);
-  const [storageMode, setStorageMode] = useState<string>("postgres_postgis");
   const [loading, setLoading] = useState(true);
   const [copiedCurl, setCopiedCurl] = useState(false);
 
@@ -58,12 +57,10 @@ export default function IotCalibrationClient() {
         nodes: IotNodeRecord[];
         readings: IotReadingRecord[];
         calibration: CalibrationSummary;
-        storage: string;
       };
       setNodes(data.nodes);
       setReadings(data.readings);
       setCalibration(data.calibration);
-      setStorageMode(data.storage);
     } finally {
       setLoading(false);
     }
@@ -121,7 +118,7 @@ export default function IotCalibrationClient() {
             <p className="text-sm text-pine/75 mt-2 leading-relaxed">
               {isAr
                 ? "يربط هذا المسار قراءات مجسات FDR (٧٠ ميجاهرتز) الحقيقية فور وصولها مع ممرات Sentinel-1 لحساب خطأ الجذر التربيعي (RMSE) وضبط ثوابت التربة المصرية بدون أي بيانات وهمية."
-                : "Pairs real LoRaWAN/NB-IoT FDR soil probe packets with live Sentinel-1 passes in Neon Postgres to solve argmin(C, D) || mᵥ_radar(C,D) - mᵥ_IoT ||². Zero synthetic or pre-seeded demo readings are shown."}
+                : "Pairs real LoRaWAN/NB-IoT FDR soil probe packets with live Sentinel-1 passes to solve argmin(C, D) || mᵥ_radar(C,D) - mᵥ_IoT ||². Zero synthetic or pre-seeded demo readings are shown."}
             </p>
           </div>
 
@@ -153,7 +150,7 @@ export default function IotCalibrationClient() {
               onClick={() => void fetchIotData(soilFilter)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal/25 bg-white/80 text-pine text-xs font-semibold hover:bg-pine hover:text-cream transition-colors disabled:opacity-50 cursor-pointer"
-              title="Refresh ingested packets from Neon Postgres"
+              title="Refresh ingested probe packets"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>{isAr ? "تحديث" : "Refresh"}</span>
@@ -173,7 +170,7 @@ export default function IotCalibrationClient() {
                 <p className="text-xs sm:text-sm text-cream/85 leading-relaxed">
                   {isAr
                     ? "لم يتم استقبال أي حزم فعلية من مجسات التربة الميدانية بعد. فور اتصال بوابة LoRaWAN/NB-IoT بواجهة POST /api/iot/ingest ستظهر القراءات ومعايرة RMSE و C/D تلقائياً."
-                    : "No physical in-situ soil probes have reported to Neon Postgres yet. Once Yousef's LoRaWAN/NB-IoT gateway streams real FDR probe packets to POST /api/iot/ingest, RMSE, R², and optimized WCM (C, D) coefficients will compute automatically."}
+                    : "No physical in-situ soil probes have reported yet. Once the LoRaWAN/NB-IoT gateway streams real FDR probe packets to POST /api/iot/ingest, RMSE, R², and optimized WCM (C, D) coefficients will compute automatically."}
                 </p>
               </div>
             </div>
@@ -242,10 +239,10 @@ export default function IotCalibrationClient() {
 
             <div className="rounded-2xl bg-white/85 border border-teal/20 p-5 col-span-2 lg:col-span-1">
               <span className="font-mono text-[10px] text-teal uppercase font-bold block">
-                Active Telemetry Storage
+                Probe Fleet Status
               </span>
               <div className="text-lg font-bold font-mono text-pine mt-2">
-                {storageMode === "postgres_postgis" ? "Neon PostGIS" : "Local Store"}
+                {nodes.length > 0 ? `${nodes.length} Active` : "Awaiting HW"}
               </div>
               <span className="text-[11px] font-mono text-pine/65 block mt-1">
                 {nodes.length} physical probes registered
@@ -379,8 +376,8 @@ export default function IotCalibrationClient() {
             <div className="space-y-3 text-xs text-cream/80 leading-relaxed">
               <p>
                 {isAr
-                  ? "نقطة الاستقبال جاهزة على الخادم لاستقبال حزم JSON من بوابة LoRaWAN أو MQTT ومطابقتها تلقائياً مع أحدث لقطة Sentinel-1 في قاعدة بيانات Neon PostGIS."
-                  : "The production webhook is live and backed by Neon Postgres. Each incoming probe packet is automatically paired against the target field's latest real Sentinel-1 snapshot (never fabricated) and stored for OLS C/D calibration."}
+                  ? "نقطة الاستقبال جاهزة على الخادم لاستقبال حزم JSON من بوابة LoRaWAN أو MQTT ومطابقتها تلقائياً مع أحدث لقطة Sentinel-1."
+                  : "The ingestion webhook is live. Each incoming probe packet is automatically paired against the target field's latest real Sentinel-1 snapshot (never fabricated) and stored for OLS C/D calibration."}
               </p>
 
               <div className="rounded-xl bg-[#001a1d] border border-teal/30 p-3.5 font-mono text-[11px] space-y-1.5">
@@ -390,7 +387,7 @@ export default function IotCalibrationClient() {
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-cream/75 text-[10px]">
                   <span>• nodeCode (string)</span>
-                  <span>• fieldId (Neon field ID)</span>
+                  <span>• fieldId (parcel ID)</span>
                   <span>• vsmIot (0.02–0.65 m³/m³)</span>
                   <span>• soilTempC (°C)</span>
                   <span>• ecSalinityDsM (dS/m)</span>
@@ -476,7 +473,7 @@ export default function IotCalibrationClient() {
                 <p className="text-xs text-pine/65">
                   {isAr
                     ? "سيتم تسجيل كل عقدة مجس تلقائياً في قاعدة البيانات عند إرسال أول حزمة فعلية."
-                    : "Hardware nodes auto-register in Neon Postgres upon their first authenticated gateway packet."}
+                    : "Hardware nodes auto-register upon their first authenticated gateway packet."}
                 </p>
               </div>
             </div>

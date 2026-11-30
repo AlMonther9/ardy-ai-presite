@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
         ? soilParam
         : undefined;
 
-    const data = await getIotDashboardData(validSoil);
-    return NextResponse.json(data);
+    const { nodes, readings, calibration } = await getIotDashboardData(validSoil);
+    return NextResponse.json({ nodes, readings, calibration });
   } catch (err) {
     console.error("[GET /api/iot/ingest] Error:", err);
     return NextResponse.json(

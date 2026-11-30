@@ -327,14 +327,14 @@ export default function FieldTwinClient() {
                 <Satellite className="w-3.5 h-3.5 text-lime" />
                 <span className="text-lime font-bold">
                   {refreshing
-                    ? "SYNCING GEE..."
+                    ? "SYNCING PASS..."
                     : !telemetry
-                    ? "GEE UNAVAILABLE"
+                    ? "FEED OFFLINE"
                     : telemetry.metadata.source === "gee_live"
                     ? hasLiveGeeTiles
-                      ? "GEE LIVE TILE"
-                      : "GEE LIVE"
-                    : "GEE OFF"}
+                      ? "SENTINEL-1/2 LIVE"
+                      : "COPERNICUS LIVE"
+                    : "FEED OFFLINE"}
                 </span>
                 {telemetry && (
                   <span className="hidden xl:inline text-cream/70">
@@ -649,7 +649,7 @@ export default function FieldTwinClient() {
                 {isAr ? "مرصد أرضي للزراعة الدقيقة" : "ARDY-AI Egypt Basins"}
               </h1>
               <span className="text-[11px] font-mono text-cream/65 block mt-0.5">
-                {fields.length} active PostGIS fields •{" "}
+                {fields.length} monitored fields •{" "}
                 {telemetry ? `S1 pass ${telemetry.metadata.s1PassDate}` : "Syncing..."}
               </span>
             </div>
@@ -742,7 +742,7 @@ export default function FieldTwinClient() {
           <div className="rounded-2xl ardy-glass-card p-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-cream/90">
-                {isAr ? "توزيع المحاصيل المسجلة" : "Crop Distribution (Neon PostGIS)"}
+                {isAr ? "توزيع المحاصيل المسجلة" : "Crop Distribution"}
               </span>
               <span className="font-mono text-[10px] text-cream/60">
                 {portfolioStats.crops.length} crops

@@ -5,8 +5,8 @@ import { createField, listFields } from "@/lib/repository";
 export async function GET() {
   await connection();
   try {
-    const result = await listFields();
-    return NextResponse.json(result);
+    const { fields } = await listFields();
+    return NextResponse.json({ fields });
   } catch (err) {
     console.error("[GET /api/fields] Error:", err);
     return NextResponse.json(
