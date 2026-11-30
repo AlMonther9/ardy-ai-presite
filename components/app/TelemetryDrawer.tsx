@@ -134,7 +134,7 @@ export default function TelemetryDrawer({
         )}
       </div>
 
-      {/* 2. Fluid Unboxed 3-Column Agronomy Telemetry Ribbon (ARDY-AI Signature Pattern) */}
+      {/* 2. Fluid Unboxed 3-Column Agronomy Telemetry Ribbon (ARDY Signature Pattern) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12 pt-4 border-t border-teal/15">
         {/* 01 // Volumetric Soil Moisture */}
         <div className="space-y-4">

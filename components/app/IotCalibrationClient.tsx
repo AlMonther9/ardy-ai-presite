@@ -30,7 +30,7 @@ import type {
 } from "@/types/telemetry";
 import AppShell from "./AppShell";
 
-const GATEWAY_CURL_SNIPPET = `curl -X POST https://ardy-ai.vercel.app/api/iot/ingest \\
+const GATEWAY_CURL_SNIPPET = `curl -X POST https://ardy-proj.vercel.app/api/iot/ingest \\
   -H "Content-Type: application/json" \\
   -H "X-ARDY-Webhook-Secret: <GATEWAY_TOKEN>" \\
   -d '{"nodeCode":"ARDY-QNA-01","fieldId":"qena-sector-11","vsmIot":0.285,"soilTempC":24.6,"ecSalinityDsM":0.9,"batteryPct":96}'`;

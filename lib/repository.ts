@@ -24,7 +24,7 @@ interface LocalStoreSchema {
   iotReadings: IotReadingRecord[];
 }
 
-const LOCAL_STORE_PATH = path.join(os.tmpdir(), "ardy-ai-local-store.json");
+const LOCAL_STORE_PATH = path.join(os.tmpdir(), "ardy-local-store.json");
 
 let memoryStore: LocalStoreSchema | null = null;
 

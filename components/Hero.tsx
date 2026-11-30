@@ -29,7 +29,7 @@ export default function Hero({ lang }: HeroProps) {
         },
         body: JSON.stringify({
           email,
-          _subject: `ARDY-AI Hero Inquiry from ${email}`,
+          _subject: `ARDY Hero Inquiry from ${email}`,
           source: "Hero Quick Contact",
         }),
       });
@@ -37,7 +37,7 @@ export default function Hero({ lang }: HeroProps) {
       setIsSubmitted(true);
     } catch {
       window.location.href = `mailto:almonther.art@gmail.com?subject=${encodeURIComponent(
-        `ARDY-AI Inquiry from ${email}`
+        `ARDY Inquiry from ${email}`
       )}&body=${encodeURIComponent(`Contact Email: ${email}\nSource: Hero Section`)}`;
       setIsSubmitted(true);
     } finally {
@@ -160,7 +160,7 @@ export default function Hero({ lang }: HeroProps) {
                   href="#monitor"
                   className="inline-flex items-center gap-1.5 hover:text-lime transition-colors font-medium"
                 >
-                  <span>{isAr ? "مرصد GEE المباشر" : "Live GEE Feed"}</span>
+                  <span>{isAr ? "المرصد الراداري المباشر" : "Live Radar Feed"}</span>
                 </a>
               </div>
             </div>

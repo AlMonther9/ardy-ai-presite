@@ -68,7 +68,7 @@ body {
   border-radius: 10px 40px 10px 40px;
 }
 
-/* ARDY-AI Refined Button Classes */
+/* ARDY Refined Button Classes */
 .btn-primary {
   background-color: #00292d;
   color: #f9f4ee;
@@ -533,7 +533,7 @@ dialog.ardy-dialog::backdrop {
   }
 }
 
-/* MapLibre GL ARDY-AI Smoked-Glass Controls */
+/* MapLibre GL ARDY Smoked-Glass Controls */
 .maplibregl-ctrl-attrib {
   background: rgba(14, 18, 17, 0.58) !important;
   backdrop-filter: blur(12px);

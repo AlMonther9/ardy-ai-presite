@@ -15,15 +15,15 @@ const cairo = Cairo({
 });
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://ardy-ai.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://ardy-proj.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "أرضي | ARDY-AI — Active Microwave Sensing for Precision Agriculture",
+  title: "أرضي | ARDY — Active Microwave Sensing for Precision Agriculture",
   description:
     "Egypt's first scalable active microwave remote sensing and IoT telemetry system for Nile water conservation and precision agriculture. Department of Electrical Communications and Electronics Engineering, Al-Azhar University.",
   keywords: [
-    "ARDY-AI",
+    "ARDY",
     "أرضي",
     "AlMonther Abdulhafeez",
     "SAR",
@@ -42,17 +42,17 @@ export const metadata: Metadata = {
     apple: "/ardy-logo.png",
   },
   openGraph: {
-    title: "ARDY-AI (أرضي) — Active Microwave Sensing for Agriculture",
+    title: "ARDY (أرضي) — Active Microwave Sensing for Agriculture",
     description:
       "Engineering Egypt's first platform fusing Copernicus Sentinel-1 SAR data with localized IoT telemetry. Al-Azhar University ECE.",
     url: siteUrl,
-    siteName: "ARDY-AI (أرضي)",
+    siteName: "ARDY (أرضي)",
     images: [
       {
         url: "/ardy-logo.png",
         width: 1200,
         height: 630,
-        alt: "ARDY-AI (أرضي) — Active Microwave Sensing for Precision Agriculture",
+        alt: "ARDY (أرضي) — Active Microwave Sensing for Precision Agriculture",
       },
     ],
     locale: "en_US",
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "ARDY-AI (أرضي) — Active Microwave Sensing for Agriculture",
+    title: "ARDY (أرضي) — Active Microwave Sensing for Agriculture",
     description:
       "Engineering Egypt's first platform fusing Copernicus Sentinel-1 SAR data with localized IoT telemetry.",
     images: ["/ardy-logo.png"],

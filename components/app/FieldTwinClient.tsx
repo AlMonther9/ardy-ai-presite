@@ -646,7 +646,7 @@ export default function FieldTwinClient() {
           <div className="flex items-start justify-between gap-3 border-b border-white/[0.11] pb-2.5">
             <div>
               <h1 className="text-base font-bold text-cream font-sans">
-                {isAr ? "مرصد أرضي للزراعة الدقيقة" : "ARDY-AI Egypt Basins"}
+                {isAr ? "مرصد أرضي للزراعة الدقيقة" : "ARDY Egypt Basins"}
               </h1>
               <span className="text-[11px] font-mono text-cream/65 block mt-0.5">
                 {fields.length} monitored fields •{" "}

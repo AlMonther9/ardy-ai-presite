@@ -344,7 +344,7 @@ export default function FieldConsoleClient() {
                   ? isAr
                     ? selectedField.nameAr
                     : selectedField.nameEn
-                  : "ARDY-AI Field Console"}
+                  : "ARDY Field Console"}
               </h1>
             </div>
 

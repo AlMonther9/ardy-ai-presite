@@ -10,7 +10,7 @@ interface SegmentedGradientBarProps {
 
 /**
  * 32-segment LED-style precision gauge matching aerospace/agritech HUD aesthetics.
- * Transitions smoothly across ARDY-AI's teal -> lime -> amber -> coral spectrum.
+ * Transitions smoothly across ARDY's teal -> lime -> amber -> coral spectrum.
  */
 export function SegmentedGradientBar({
   valueNorm,

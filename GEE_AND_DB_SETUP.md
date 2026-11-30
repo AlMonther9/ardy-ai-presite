@@ -1,4 +1,4 @@
-# ARDY-AI (أرضي) — Live Sentinel-1/2 GEE, Neon PostGIS & Vercel Deployment Guide
+# ARDY (أرضي) — Live Sentinel-1/2 GEE, Neon PostGIS & Vercel Deployment Guide
 
 This guide covers configuring **Google Earth Engine (Sentinel-1, Sentinel-2 & ERA5-Land)**, **Neon Lakebase Postgres + PostGIS (Prisma)**, **Vercel Production Deployment**, the **AI/ML Inference Adapter**, and **In-Situ LoRaWAN IoT Ingestion**.
 
@@ -15,7 +15,7 @@ This guide covers configuring **Google Earth Engine (Sentinel-1, Sentinel-2 & ER
    - `NEON_BRANCH` — e.g. `production`
    - `GEE_SERVICE_ACCOUNT_KEY` — **Base64-encoded** GCP Service Account JSON key (single line, no newlines)
    - `MODEL_MODE` — `analytical_wcm` (switch to `ml_service` when FastAPI is deployed)
-   - `NEXT_PUBLIC_SITE_URL` — e.g. `https://ardy-ai.vercel.app`
+   - `NEXT_PUBLIC_SITE_URL` — e.g. `https://ardy-proj.vercel.app`
 3. Deploy — `package.json` runs `prisma generate` on `postinstall` and `prisma generate && next build` on `build`, and `next.config.ts` marks `@google/earthengine`, `@prisma/client`, `@prisma/adapter-pg`, and `pg` as `serverExternalPackages`.
 
 ---
@@ -53,7 +53,7 @@ By default (`MODEL_MODE="analytical_wcm"`), `POST /api/inference/soil` and `POST
 When the AI/ML FastAPI service is ready, set these environment variables in Vercel with zero frontend code changes:
 ```env
 MODEL_MODE="ml_service"
-ML_SERVICE_URL="https://ml.ardy-ai.example.com/predict/soil-moisture"
+ML_SERVICE_URL="https://ml.ardy.example.com/predict/soil-moisture"
 ML_SERVICE_API_KEY="your-shared-api-key"
 ```
 

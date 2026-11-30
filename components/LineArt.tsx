@@ -1,6 +1,6 @@
 "use client";
 
-// Handcrafted SVG Technical & Botanical Line Arts for ARDY-AI
+// Handcrafted SVG Technical & Botanical Line Arts for ARDY
 // Replacing generic icons with domain-specific microwave remote sensing & root physics drawings
 
 interface LineArtProps {

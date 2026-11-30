@@ -30,7 +30,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
         body: JSON.stringify({
           email,
           partnerCategory: interest,
-          _subject: `ARDY-AI Partnership Briefing (${interest}) from ${email}`,
+          _subject: `ARDY Partnership Briefing (${interest}) from ${email}`,
           source: "Partnership Studio Section",
         }),
       });
@@ -38,7 +38,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
       setIsSubmitted(true);
     } catch {
       window.location.href = `mailto:almonther.art@gmail.com?subject=${encodeURIComponent(
-        `ARDY-AI Partnership Briefing (${interest})`
+        `ARDY Partnership Briefing (${interest})`
       )}&body=${encodeURIComponent(`Contact Email: ${email}\nPartner Category: ${interest}`)}`;
       setIsSubmitted(true);
     } finally {
@@ -62,7 +62,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-pine font-sans leading-[1.12]">
             {isAr
               ? "انضم إلى برنامج الشراكات وتجارب المعايرة الميدانية"
-              : "Join the ARDY-AI Partnership & Calibration Program"}
+              : "Join the ARDY Partnership & Calibration Program"}
           </h2>
 
           <p className="text-base sm:text-lg text-pine/80 font-sans leading-relaxed">
@@ -105,7 +105,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
               <span className="text-teal font-bold font-mono">03 //</span>
               <div>
                 <strong className="text-pine block font-semibold">
-                  {isAr ? "تكامل سحابي مباشر مع خوارزميات Google Earth Engine" : "Direct Google Earth Engine Telemetry Pipeline"}
+                  {isAr ? "تكامل سحابي مباشر مع بيانات الأقمار الاصطناعية" : "Direct Orbital Telemetry Pipeline"}
                 </strong>
                 <span className="text-pine/70 text-xs">
                   {isAr
@@ -212,7 +212,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs font-sans text-cream/60 pt-2 gap-2">
                     <span>{isAr ? "سرية تامة. رد مباشر خلال ٢٤ ساعة." : "Strict institutional confidentiality. 24h direct response."}</span>
                     <a
-                      href="mailto:almonther.art@gmail.com?subject=Direct%20Inquiry:%20ARDY-AI%20Partnership"
+                      href="mailto:almonther.art@gmail.com?subject=Direct%20Inquiry:%20ARDY%20Partnership"
                       className="text-lime hover:underline font-mono"
                     >
                       almonther.art@gmail.com
@@ -235,7 +235,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                   <p className="text-xs sm:text-sm text-cream/75 max-w-md mx-auto font-sans leading-relaxed">
                     {isAr
                       ? "سيتواصل معك مهندسو المشروع بالملف الاستثماري وبيانات المعايرة الميدانية لشبكة الاستشعار."
-                      : "Our engineering leads will deliver our technical paper, GEE data samples, and telemetry validation data directly to your inbox."}
+                      : "Our engineering leads will deliver our technical paper, orbital SAR samples, and telemetry validation data directly to your inbox."}
                   </p>
                   <a
                     href="https://docs.google.com/document/d/1U6_Y6hu-2PCKvcQkDrzBDLMt-yY6lOkeA8bY6i9xm4M/edit"

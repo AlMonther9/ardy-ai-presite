@@ -80,11 +80,11 @@ export default function AppShell({
             <Link
               href="/"
               className="inline-flex items-center shrink-0 transition-opacity hover:opacity-85"
-              aria-label="ARDY-AI Home"
+              aria-label="ARDY Home"
             >
               <Image
                 src={fullBleed ? "/ardy-logo-cream.png" : "/ardy-logo-pine.png"}
-                alt="أرضي ARDY-AI"
+                alt="أرضي ARDY"
                 width={148}
                 height={72}
                 priority

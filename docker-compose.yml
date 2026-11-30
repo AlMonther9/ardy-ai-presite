@@ -1,18 +1,18 @@
 services:
   postgis:
     image: postgis/postgis:16-3.4-alpine
-    container_name: ardy-ai-postgis
+    container_name: ardy-postgis
     restart: unless-stopped
     environment:
       POSTGRES_USER: ardy
       POSTGRES_PASSWORD: ardy_postgis_2026
-      POSTGRES_DB: ardy_ai
+      POSTGRES_DB: ardy
     ports:
       - "5432:5432"
     volumes:
       - ardy_postgis_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ardy -d ardy_ai"]
+      test: ["CMD-SHELL", "pg_isready -U ardy -d ardy"]
       interval: 10s
       timeout: 5s
       retries: 5

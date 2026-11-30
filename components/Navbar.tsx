@@ -88,11 +88,11 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
               href="#hero"
               onClick={() => setMobileMenuOpen(false)}
               className="relative inline-flex items-center shrink-0 h-8 sm:h-9 w-[66px] sm:w-[74px]"
-              aria-label="ARDY-AI Home"
+              aria-label="ARDY Home"
             >
               <Image
                 src="/ardy-logo-pine.png"
-                alt="أرضي ARDY-AI"
+                alt="أرضي ARDY"
                 width={148}
                 height={72}
                 priority

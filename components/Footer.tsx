@@ -90,7 +90,7 @@ export default function Footer({ lang }: FooterProps) {
             <br />
             LoRaWAN 868.1 MHz & Cellular Telemetry
             <br />
-            Direct GEE Machine Learning Calibration
+            Direct Orbital Radar Calibration
           </p>
         </div>
       </div>
@@ -101,8 +101,8 @@ export default function Footer({ lang }: FooterProps) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-sans font-semibold text-teal whitespace-nowrap">
             {isAr
-              ? "أرضي (ARDY-AI) — الزراعة الدقيقة بالرادار"
-              : "ARDY-AI — Microwave Precision Agriculture"}
+              ? "أرضي (ARDY) — الزراعة الدقيقة بالرادار"
+              : "ARDY — Microwave Precision Agriculture"}
           </span>
           <span className="hidden sm:inline text-pine/25">•</span>
           <span className="font-mono text-[11px] text-pine/55 whitespace-nowrap">
@@ -138,7 +138,7 @@ export default function Footer({ lang }: FooterProps) {
         {/* Right: Copyright & Studio Credit */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] lg:justify-end">
           <span className="whitespace-nowrap">
-            © 2026 ARDY-AI • Al-Azhar ECE
+            © 2026 ARDY • Al-Azhar ECE
           </span>
           <span className="text-pine/25">|</span>
           <span className="whitespace-nowrap">

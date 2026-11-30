@@ -7,7 +7,7 @@ const connectionString =
   process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 
 if (!connectionString) {
-  console.error("[ARDY-AI Seed] Missing DATABASE_URL_UNPOOLED / DATABASE_URL in environment.");
+  console.error("[ARDY Seed] Missing DATABASE_URL_UNPOOLED / DATABASE_URL in environment.");
   process.exit(1);
 }
 
@@ -16,7 +16,7 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log("[ARDY-AI Seed] Seeding real Egyptian pilot farmland polygons into Neon PostGIS (no mock IoT rows)...");
+  console.log("[ARDY Seed] Seeding real Egyptian pilot farmland polygons into Neon PostGIS (no mock IoT rows)...");
 
   for (const field of PRESET_FIELDS) {
     await prisma.field.upsert({
@@ -53,12 +53,12 @@ async function main() {
     `;
   }
 
-  console.log("[ARDY-AI Seed] Completed successfully.");
+  console.log("[ARDY Seed] Completed successfully.");
 }
 
 main()
   .catch((err) => {
-    console.error("[ARDY-AI Seed] Error:", err);
+    console.error("[ARDY Seed] Error:", err);
     process.exit(1);
   })
   .finally(async () => {
