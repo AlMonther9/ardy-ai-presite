@@ -636,7 +636,7 @@ export default function FieldTwinClient() {
               <span>25</span>
               <span>0</span>
             </div>
-            <div className="w-2 h-24 rounded-full bg-gradient-to-t from-[#2ea085] via-[#c3db5f] to-[#d95f3b]" />
+            <div className="w-2 h-24 rounded-full bg-gradient-to-t from-[#0077b6] via-[#74c476] via-50% to-[#d94826]" />
           </div>
         </div>
 

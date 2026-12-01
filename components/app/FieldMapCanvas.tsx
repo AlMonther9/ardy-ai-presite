@@ -123,14 +123,22 @@ export default function FieldMapCanvas({
           min: "-22 dB (Dry/Smooth)",
           max: "-5 dB (Wet/Rough)",
         };
-      case "vsm":
+      case "vsm": {
+        const vsmMin = telemetry
+          ? Math.max(0.05, Number((telemetry.agronomy.pwpThreshold - 0.04).toFixed(2)))
+          : 0.14;
+        const vsmMax = telemetry
+          ? Math.min(0.48, Number(telemetry.agronomy.fieldCapacity.toFixed(2)))
+          : 0.4;
         return {
           titleEn: "Volumetric Soil Moisture (mᵥ) • WCM 10m Root-Zone Inversion",
           titleAr: "الرطوبة الحجمية للتربة (mᵥ) • دقة ١٠ أمتار",
-          gradient: "linear-gradient(90deg, #c95d3e 0%, #e2b254 28%, #c3db5f 56%, #3c756f 78%, #0077b6 100%)",
-          min: "0.05 m³/m³ (PWP)",
-          max: "0.45 m³/m³ (Saturated)",
+          gradient:
+            "linear-gradient(90deg, #d94826 0%, #eb8a3e 20%, #e8cf58 40%, #74c476 62%, #1d91a8 82%, #0077b6 100%)",
+          min: `${vsmMin.toFixed(2)} m³/m³ (Dry / PWP)`,
+          max: `${vsmMax.toFixed(2)} m³/m³ (Wet / FC)`,
         };
+      }
       case "ndvi":
         return {
           titleEn: "Sentinel-2 Optical Fusion • Canopy Vigor (NDVI B8/B4)",
@@ -148,7 +156,7 @@ export default function FieldMapCanvas({
           max: "+0.55 (Hydrated)",
         };
     }
-  }, [activeLayer]);
+  }, [activeLayer, telemetry]);
 
   // Reset drawing state whenever drawing mode closes
   useEffect(() => {

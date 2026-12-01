@@ -254,42 +254,78 @@ export async function analyzeFieldWithGEE(
     .sort("system:time_start", false)
     .first();
 
-  // 4. Server-side Water Cloud Model VSM (Raw 10m for exact math + Smooth Speckle-Filtered Display Tiles)
-  const vsmImg = latestS1
-    .select("VV")
-    .subtract(coeffs.C)
-    .divide(coeffs.D)
-    .clamp(0.05, 0.48)
+  // 4. Server-side Canopy-Decoupled Water Cloud Model VSM (Matches lib/wcm.ts per pixel!)
+  // Removes two-way vegetation attenuation (tau^2) from Sentinel-2 NDVI/NDWI + S1 incidence angle
+  // so lush green crops (high NDVI) match the exact zonal HUD moisture instead of looking dry.
+  const computeWcmVsmImage = (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vvBand: any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ndviBand: any | null,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ndwiBand: any | null
+  ) => {
+    if (!ndviBand || !ndwiBand) {
+      return vvBand.subtract(coeffs.C).divide(coeffs.D).clamp(0.05, 0.48);
+    }
+    const thetaRad = latestS1Raw.select("angle").clamp(25, 48).multiply(Math.PI / 180);
+    const cosTheta = thetaRad.cos();
+    const secTheta = ee.Image(1).divide(cosTheta.max(0.2));
+
+    // Unmask cloud-masked S2 gaps gracefully so S1 radar still covers 100% of the field
+    const ndviClamped = ndviBand.unmask(0.15).clamp(0.05, 0.92);
+    const lai = ee
+      .Image(0.94)
+      .subtract(ndviClamped)
+      .divide(0.85)
+      .max(0.06)
+      .log()
+      .multiply(-1 / 0.58)
+      .clamp(0.1, 6.2);
+    const ndwiPos = ndwiBand.unmask(0).clamp(-0.6, 0.8).max(0);
+    const v2 = lai.multiply(0.42).add(ndwiPos.multiply(0.65)).clamp(0.05, 4.5);
+    const tauSq = v2.multiply(secTheta).multiply(-2 * coeffs.B).exp().clamp(0.32, 0.99);
+
+    const sigmaTotalLin = ee.Image(10).pow(vvBand.divide(10));
+    const sigmaVegLin = lai
+      .multiply(coeffs.A * 12.0)
+      .multiply(cosTheta)
+      .multiply(ee.Image(1).subtract(tauSq))
+      .max(0);
+    const sigmaSoilLin = sigmaTotalLin.subtract(sigmaVegLin).divide(tauSq).max(1e-5);
+    const sigmaSoilDb = sigmaSoilLin.log10().multiply(10);
+
+    return sigmaSoilDb.subtract(coeffs.C).divide(coeffs.D).clamp(0.05, 0.48);
+  };
+
+  const vsmImg = computeWcmVsmImage(
+    latestS1Raw.select("VV"),
+    ndviRawUnclipped,
+    ndwiRawUnclipped
+  )
+    .clip(aoi)
     .rename("VSM");
 
-  // Smooth Display Tiles ONLY (filtered BEFORE clipping for crisp edges + bicubic interpolation):
-  // - Removes harsh C-band SAR multiplicative speckle noise while preserving real spatial moisture patterns
-  // - Stress-weighted continuous alpha mask keeps healthy crop areas sheer/visible while dry stress zones glow
+  // Smooth Display Tiles ONLY (speckle-filtered BEFORE clipping for crisp boundaries + bicubic resampling):
+  // Keeps wet/saturated blue zones AND dry red zones equally visible (MapLibre slider controls opacity).
   const vvSmoothUnclipped = latestS1Raw
     .select("VV")
-    .focalMean(38, "circle", "meters")
+    .focalMean(34, "circle", "meters")
     .resample("bicubic");
-  const vsmSmoothUnclipped = vvSmoothUnclipped
-    .subtract(coeffs.C)
-    .divide(coeffs.D)
-    .clamp(0.05, 0.48);
-  const vsmStressAlpha = ee
-    .Image(1)
-    .subtract(
-      vsmSmoothUnclipped
-        .unitScale(coeffs.pwpThreshold, coeffs.fieldCapacity)
-        .clamp(0, 1)
-    )
-    .multiply(0.72)
-    .add(0.16);
-  const vsmSmoothDisplay = vsmSmoothUnclipped.updateMask(vsmStressAlpha).clip(aoi);
+  const ndviSmoothUnclipped = ndviRawUnclipped
+    ? ndviRawUnclipped.focalMean(20, "circle", "meters").resample("bicubic")
+    : null;
+  const ndwiSmoothUnclipped = ndwiRawUnclipped
+    ? ndwiRawUnclipped.focalMean(20, "circle", "meters").resample("bicubic")
+    : null;
+  const vsmSmoothDisplay = computeWcmVsmImage(
+    vvSmoothUnclipped,
+    ndviSmoothUnclipped,
+    ndwiSmoothUnclipped
+  ).clip(aoi);
   const sarSmoothDisplay = vvSmoothUnclipped.clip(aoi);
-  const ndviSmoothDisplay = ndviRawUnclipped
-    ? ndviRawUnclipped.focalMean(20, "circle", "meters").resample("bicubic").clip(aoi)
-    : null;
-  const ndwiSmoothDisplay = ndwiRawUnclipped
-    ? ndwiRawUnclipped.focalMean(20, "circle", "meters").resample("bicubic").clip(aoi)
-    : null;
+  const ndviSmoothDisplay = ndviSmoothUnclipped ? ndviSmoothUnclipped.clip(aoi) : null;
+  const ndwiSmoothDisplay = ndwiSmoothUnclipped ? ndwiSmoothUnclipped.clip(aoi) : null;
 
   const combined =
     ndviImg && ndwiImg && ndreImg && vegShareImg && bareShareImg && waterShareImg
@@ -329,9 +365,9 @@ export async function analyzeFieldWithGEE(
 
   // 6. Execute zonal stats, ERA5-Land soil temp, metadata, live Smooth + Raw XYZ tiles, and time-series in parallel
   const vsmVisParams = {
-    min: Math.max(0.05, Number((coeffs.pwpThreshold - 0.03).toFixed(2))),
-    max: Math.min(0.48, Number((coeffs.fieldCapacity + 0.02).toFixed(2))),
-    palette: ["#d94826", "#ef7b35", "#f2b84b", "#c3db5f", "#2ea085"],
+    min: Math.max(0.05, Number((coeffs.pwpThreshold - 0.04).toFixed(2))),
+    max: Math.min(0.48, Number(coeffs.fieldCapacity.toFixed(2))),
+    palette: ["#d94826", "#eb8a3e", "#e8cf58", "#74c476", "#1d91a8", "#0077b6"],
   };
   const sarVisParams = {
     min: -22,
