@@ -7,7 +7,9 @@ import type {
 } from "@/types/telemetry";
 import { calculatePolygonMetrics, inferSoilTypeFromCoords } from "./geo";
 import {
+  ANGLE_SLOPE_DB_PER_DEG,
   BASELINE_WCM_COEFFICIENTS,
+  REF_INCIDENCE_ANGLE_DEG,
   runAnalyticalWcmInference,
   runSoilInferenceAdapter,
 } from "./wcm";
@@ -265,10 +267,19 @@ export async function analyzeFieldWithGEE(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ndwiBand: any | null
   ) => {
+    const thetaDeg = latestS1Raw.select("angle").clamp(25, 48);
+    const angleCorrection = thetaDeg
+      .subtract(REF_INCIDENCE_ANGLE_DEG)
+      .multiply(ANGLE_SLOPE_DB_PER_DEG);
+
     if (!ndviBand || !ndwiBand) {
-      return vvBand.subtract(coeffs.C).divide(coeffs.D).clamp(0.05, 0.48);
+      return vvBand
+        .subtract(angleCorrection)
+        .subtract(coeffs.C)
+        .divide(coeffs.D)
+        .clamp(0.05, 0.48);
     }
-    const thetaRad = latestS1Raw.select("angle").clamp(25, 48).multiply(Math.PI / 180);
+    const thetaRad = thetaDeg.multiply(Math.PI / 180);
     const cosTheta = thetaRad.cos();
     const secTheta = ee.Image(1).divide(cosTheta.max(0.2));
 
@@ -293,9 +304,9 @@ export async function analyzeFieldWithGEE(
       .multiply(ee.Image(1).subtract(tauSq))
       .max(0);
     const sigmaSoilLin = sigmaTotalLin.subtract(sigmaVegLin).divide(tauSq).max(1e-5);
-    const sigmaSoilDb = sigmaSoilLin.log10().multiply(10);
+    const sigmaSoilNormDb = sigmaSoilLin.log10().multiply(10).subtract(angleCorrection);
 
-    return sigmaSoilDb.subtract(coeffs.C).divide(coeffs.D).clamp(0.05, 0.48);
+    return sigmaSoilNormDb.subtract(coeffs.C).divide(coeffs.D).clamp(0.05, 0.48);
   };
 
   const vsmImg = computeWcmVsmImage(
@@ -552,6 +563,27 @@ export async function analyzeFieldWithGEE(
     .filter((pt): pt is TimeSeriesPoint => pt !== null)
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  // Align latest pass entry with native 10m zonal stats before ML scoring
+  const latestPassIdx = timeSeries.findIndex((pt) => pt.date === s1Meta.date);
+  if (latestPassIdx >= 0) {
+    timeSeries[latestPassIdx] = {
+      ...timeSeries[latestPassIdx],
+      sigma0_vv,
+      sigma0_vh,
+      ndvi,
+      ndwi,
+    };
+  } else if (s1Meta.date) {
+    timeSeries.push({
+      date: s1Meta.date,
+      sigma0_vv,
+      sigma0_vh,
+      ndvi,
+      ndwi,
+      vsm: 0,
+    });
+  }
+
   const latestInference = await runSoilInferenceAdapter({
     fieldId: req.fieldId,
     sigma0_vv_db: sigma0_vv,
@@ -559,9 +591,26 @@ export async function analyzeFieldWithGEE(
     incidenceAngleDeg,
     ndvi,
     ndwi,
+    ndre,
+    soilTempC,
+    s1PassDate: s1Meta.date,
+    landCover,
+    timeSeries,
     soilType,
     cropHint: req.cropType,
     centroid: metrics.centroid,
+  });
+
+  // Apply unified model scoring to all historical passes so top card, trend & pass log match 100%
+  const syncedTimeSeries: TimeSeriesPoint[] = timeSeries.map((pt) => {
+    const mlPassVsm = latestInference.timeSeriesVsm?.[pt.date];
+    const vsm =
+      pt.date === s1Meta.date
+        ? latestInference.vsm_m3m3
+        : typeof mlPassVsm === "number"
+        ? mlPassVsm
+        : pt.vsm;
+    return { ...pt, vsm };
   });
 
   return {
@@ -618,6 +667,7 @@ export async function analyzeFieldWithGEE(
       waterSavingPct: latestInference.waterSavingPct,
       advisoryEn: latestInference.advisoryEn,
       advisoryAr: latestInference.advisoryAr,
+      mlAnalytics: latestInference.mlAnalytics,
     },
     tileLayers: {
       sarVvUrl,
@@ -631,6 +681,6 @@ export async function analyzeFieldWithGEE(
         vsmUrl: vsmRawTile.url,
       },
     },
-    timeSeries,
+    timeSeries: syncedTimeSeries,
   };
 }

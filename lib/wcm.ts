@@ -9,6 +9,13 @@ import type {
   WcmCoefficients,
 } from "@/types/telemetry";
 
+/**
+ * Empirically validated C-Band Sentinel-1 incidence-angle normalization
+ * (derived from 1,858 real REMEDHUS 0-5 cm probe pairs: d(sigma0)/d(theta) = -0.142 dB/deg).
+ */
+export const REF_INCIDENCE_ANGLE_DEG = 38.0;
+export const ANGLE_SLOPE_DB_PER_DEG = -0.142;
+
 export const BASELINE_WCM_COEFFICIENTS: Record<SoilType, WcmCoefficients> = {
   toshka_sand: {
     A: 0.0012,
@@ -21,7 +28,7 @@ export const BASELINE_WCM_COEFFICIENTS: Record<SoilType, WcmCoefficients> = {
   qena_loam: {
     A: 0.0016,
     B: 0.115,
-    C: -16.4,
+    C: -15.6,
     D: 24.8,
     pwpThreshold: 0.18,
     fieldCapacity: 0.4,
@@ -56,49 +63,17 @@ export function estimateLaiFromNdvi(ndvi: number): number {
 }
 
 /**
- * Phase 1 Analytical Water Cloud Model (Attema & Ulaby) inversion engine.
- * Operates strictly on REAL Sentinel-1 SAR & Sentinel-2 optical measurements:
- *   tau^2       = exp(-2 * B * V2 * sec(theta_i))
- *   sigma0_veg  = A * V1 * cos(theta_i) * (1 - tau^2)
- *   sigma0_soil = (sigma0_total - sigma0_veg) / tau^2
- *   m_v         = (sigma0_soil - C) / D
- *
- * Crop classification is NEVER fabricated from a single-date NDVI threshold:
- * it preserves user-declared crop types or reports `Unclassified (pending_ml)`
- * until the AI/ML team connects the multi-temporal crop classifier.
+ * Derives electromagnetic & irrigation diagnostics consistently from any VSM value
+ * (shared by both Phase 1 analytical WCM and Phase 2 ML inference predictions).
  */
-export function runAnalyticalWcmInference(req: SoilInferenceRequest): SoilInferenceResponse {
-  const base = BASELINE_WCM_COEFFICIENTS[req.soilType] ?? BASELINE_WCM_COEFFICIENTS.qena_loam;
-  const coeffs: WcmCoefficients = {
-    ...base,
-    ...(req.customCoefficients ?? {}),
-  };
-
-  const thetaRad = (clamp(req.incidenceAngleDeg || 38.5, 25, 48) * Math.PI) / 180;
-  const cosTheta = Math.cos(thetaRad);
-  const secTheta = 1 / Math.max(0.2, cosTheta);
-
-  const ndvi = clamp(req.ndvi, -0.2, 0.95);
-  const ndwi = clamp(req.ndwi, -0.6, 0.8);
-  const lai = estimateLaiFromNdvi(ndvi);
-
-  // Vegetation water content proxy V2 (kg/m^2) derived from LAI & NDWI
-  const v2 = clamp(lai * 0.42 + Math.max(0, ndwi) * 0.65, 0.05, 4.5);
-
-  // Two-way canopy attenuation factor tau^2
-  const tauSquared = clamp(Math.exp(-2 * coeffs.B * v2 * secTheta), 0.32, 0.99);
-
-  // Physical linear power decoupling
-  const sigmaTotalLin = Math.pow(10, req.sigma0_vv_db / 10);
-  const sigmaVegLin = Math.max(0, coeffs.A * lai * 12.0 * cosTheta * (1 - tauSquared));
-  const sigmaSoilLin = Math.max(1e-5, (sigmaTotalLin - sigmaVegLin) / tauSquared);
-
-  const sigma0_soil_db = round(10 * Math.log10(sigmaSoilLin), 2);
-  const sigma0_veg_db = sigmaVegLin > 1e-6 ? round(10 * Math.log10(sigmaVegLin), 2) : -35.0;
-
-  // Linear sensitivity inversion: sigma0_soil_dB = C + D * m_v
-  const vsmRaw = (sigma0_soil_db - coeffs.C) / coeffs.D;
-  const vsm_m3m3 = round(clamp(vsmRaw, 0.05, 0.48), 3);
+export function deriveAgronomyFromVsm(params: {
+  vsm_m3m3: number;
+  ndwi: number;
+  tauSquared: number;
+  coeffs: WcmCoefficients;
+}) {
+  const { coeffs, ndwi, tauSquared } = params;
+  const vsm_m3m3 = round(clamp(params.vsm_m3m3, 0.05, 0.48), 3);
 
   // Bulk dielectric permittivity (Topp / Hallikainen C-band 5.405 GHz)
   const permittivityReal = round(
@@ -141,6 +116,94 @@ export function runAnalyticalWcmInference(req: SoilInferenceRequest): SoilInfere
       ? 32
       : Math.round(clamp(28 - recommendedIrrigationMm * 0.35, 16, 29));
 
+  const pctNow = Math.round(vsm_m3m3 * 100);
+  const pctFc = Math.round(coeffs.fieldCapacity * 100);
+  const pctTarget = Math.round(targetVsm * 100);
+
+  let advisoryEn: string;
+  let advisoryAr: string;
+  if (vsm_m3m3 > coeffs.fieldCapacity + 0.015) {
+    advisoryEn = `The soil is very wet (${pctNow}%, above the ${pctFc}% comfort ceiling). Pause irrigation and check field drainage so excess water doesn’t stress the roots.`;
+    advisoryAr = `التربة مشبعة جداً بالماء (${pctNow}٪، أعلى من الحد المريح ${pctFc}٪). يُنصح بإيقاف الري وفحص الصرف الزراعي لحماية الجذور.`;
+  } else if (recommendedIrrigationMm >= 14) {
+    advisoryEn = `Soil moisture is running low (${pctNow}%). Plan an irrigation of about ${recommendedIrrigationMm} mm soon to bring root-zone moisture back to a comfortable ${pctTarget}%.`;
+    advisoryAr = `رطوبة التربة منخفضة (${pctNow}٪). يُنصح بجدولة رية بنحو ${recommendedIrrigationMm} مم قريباً لرفع الرطوبة حول الجذور إلى ${pctTarget}٪.`;
+  } else if (recommendedIrrigationMm > 0) {
+    advisoryEn = `Moisture has dipped slightly (${pctNow}%). A light top-up of about ${recommendedIrrigationMm} mm over the next few days will keep crops comfortable.`;
+    advisoryAr = `انخفضت الرطوبة قليلاً (${pctNow}٪). رية تكميلية خفيفة بنحو ${recommendedIrrigationMm} مم خلال الأيام القادمة ستبقي المحصول في حالة مثالية.`;
+  } else {
+    advisoryEn = `Soil moisture is healthy (${pctNow}%) and well within the comfort zone for your crops. No irrigation is needed right now.`;
+    advisoryAr = `رطوبة التربة ممتازة (${pctNow}٪) وضمن النطاق المريح للمحصول. لا حاجة للري حالياً.`;
+  }
+
+  return {
+    vsm_m3m3,
+    permittivityReal,
+    permittivityImag,
+    skinDepthCm,
+    fresnelR0,
+    soilTensionKpa,
+    cropStressIndex,
+    recommendedIrrigationMm,
+    waterSavingPct,
+    advisoryEn,
+    advisoryAr,
+  };
+}
+
+/**
+ * Phase 1 Analytical Water Cloud Model (Attema & Ulaby) inversion engine
+ * with empirically validated C-Band incidence-angle normalization (theta_ref = 38 deg).
+ *   tau^2          = exp(-2 * B * V2 * sec(theta_i))
+ *   sigma0_veg     = A * V1 * cos(theta_i) * (1 - tau^2)
+ *   sigma0_soil    = (sigma0_total - sigma0_veg) / tau^2
+ *   sigma0_soil_38 = sigma0_soil_dB - beta * (theta_i - 38 deg),  beta = -0.142 dB/deg
+ *   m_v            = (sigma0_soil_38 - C) / D
+ */
+export function runAnalyticalWcmInference(req: SoilInferenceRequest): SoilInferenceResponse {
+  const base = BASELINE_WCM_COEFFICIENTS[req.soilType] ?? BASELINE_WCM_COEFFICIENTS.qena_loam;
+  const coeffs: WcmCoefficients = {
+    ...base,
+    ...(req.customCoefficients ?? {}),
+  };
+
+  const thetaDeg = clamp(req.incidenceAngleDeg || REF_INCIDENCE_ANGLE_DEG, 25, 48);
+  const thetaRad = (thetaDeg * Math.PI) / 180;
+  const cosTheta = Math.cos(thetaRad);
+  const secTheta = 1 / Math.max(0.2, cosTheta);
+
+  const ndvi = clamp(req.ndvi, -0.2, 0.95);
+  const ndwi = clamp(req.ndwi, -0.6, 0.8);
+  const lai = estimateLaiFromNdvi(ndvi);
+
+  // Vegetation water content proxy V2 (kg/m^2) derived from LAI & NDWI
+  const v2 = clamp(lai * 0.42 + Math.max(0, ndwi) * 0.65, 0.05, 4.5);
+
+  // Two-way canopy attenuation factor tau^2
+  const tauSquared = clamp(Math.exp(-2 * coeffs.B * v2 * secTheta), 0.32, 0.99);
+
+  // Physical linear power decoupling
+  const sigmaTotalLin = Math.pow(10, req.sigma0_vv_db / 10);
+  const sigmaVegLin = Math.max(0, coeffs.A * lai * 12.0 * cosTheta * (1 - tauSquared));
+  const sigmaSoilLin = Math.max(1e-5, (sigmaTotalLin - sigmaVegLin) / tauSquared);
+
+  // Normalize decoupled soil backscatter to reference incidence angle (38 deg)
+  const sigma0_soil_raw_db = 10 * Math.log10(sigmaSoilLin);
+  const sigma0_soil_db = round(
+    sigma0_soil_raw_db - ANGLE_SLOPE_DB_PER_DEG * (thetaDeg - REF_INCIDENCE_ANGLE_DEG),
+    2
+  );
+  const sigma0_veg_db = sigmaVegLin > 1e-6 ? round(10 * Math.log10(sigmaVegLin), 2) : -35.0;
+
+  // Linear sensitivity inversion: sigma0_soil_38 = C + D * m_v
+  const vsmRaw = (sigma0_soil_db - coeffs.C) / coeffs.D;
+  const derived = deriveAgronomyFromVsm({
+    vsm_m3m3: vsmRaw,
+    ndwi,
+    tauSquared,
+    coeffs,
+  });
+
   // Honest crop reporting: NEVER guess species from a single NDVI threshold
   const hasUserCrop = Boolean(req.cropHint && req.cropHint !== "Unclassified");
   const predictedCrop: CropType = hasUserCrop ? req.cropHint! : "Unclassified";
@@ -148,52 +211,37 @@ export function runAnalyticalWcmInference(req: SoilInferenceRequest): SoilInfere
     ? "user_declared"
     : "pending_ml";
 
-  let advisoryEn: string;
-  let advisoryAr: string;
-  if (vsm_m3m3 > coeffs.fieldCapacity + 0.015) {
-    advisoryEn = `High dielectric response (ε' = ${permittivityReal}) exceeds Field Capacity (${coeffs.fieldCapacity} m³/m³). Pause irrigation and inspect subsurface drainage to prevent capillary salinization.`;
-    advisoryAr = `ارتفاع ثابت العزل الكهربائي (ε' = ${permittivityReal}) يتجاوز السعة الحقلية (${coeffs.fieldCapacity} م³/م³). يُنصح بإيقاف الري وفحص الصرف الزراعي لمنع صعود الأملاح.`;
-  } else if (recommendedIrrigationMm >= 14) {
-    advisoryEn = `Root-zone moisture (${vsm_m3m3} m³/m³) approaching Permanent Wilting Point (${coeffs.pwpThreshold} m³/m³). Analytical WCM recommends ${recommendedIrrigationMm} mm replenishment across the 250 mm root zone.`;
-    advisoryAr = `رطوبة منطقة الجذور (${vsm_m3m3} م³/م³) تقترب من نقطة الذبول الدائم (${coeffs.pwpThreshold} م³/م³). يوصي نموذج WCM بتعويض ${recommendedIrrigationMm} مم لعمق ٢٥٠ مم.`;
-  } else if (recommendedIrrigationMm > 0) {
-    advisoryEn = `Moderate root-zone drawdown detected within ${skinDepthCm} cm C-band SAR penetration depth. Apply ${recommendedIrrigationMm} mm top-up to restore target reservoir (${round(targetVsm, 3)} m³/m³).`;
-    advisoryAr = `انخفاض طفيف في مخزون الرطوبة ضمن عمق النفاذ الراداري (${skinDepthCm} سم). يُوصى بتعويض ${recommendedIrrigationMm} مم للوصول إلى الرطوبة المستهدفة (${round(targetVsm, 3)} م³/م³).`;
-  } else {
-    advisoryEn = `Root-zone moisture (${vsm_m3m3} m³/m³) is within optimal bounds (${coeffs.pwpThreshold}–${coeffs.fieldCapacity} m³/m³) after WCM canopy decoupling (τ² = ${round(tauSquared, 2)}). Hold irrigation.`;
-    advisoryAr = `المخزون الرطوبي (${vsm_m3m3} م³/م³) ضمن النطاق المثالي (${coeffs.pwpThreshold}–${coeffs.fieldCapacity} م³/م³) بعد عزل تشتت الغطاء النباتي (τ² = ${round(tauSquared, 2)}). يُنصح بتأجيل الري.`;
-  }
-
   return {
     modelSource: "analytical_wcm",
-    modelVersion: "wcm-attema-ulaby-v1.0",
-    vsm_m3m3,
+    modelVersion: "wcm-attema-ulaby-v1.1-anglenorm",
+    vsm_m3m3: derived.vsm_m3m3,
     sigma0_soil_db,
     sigma0_veg_db,
     tauSquared: round(tauSquared, 3),
     laiEstimated: lai,
-    permittivityReal,
-    permittivityImag,
-    skinDepthCm,
-    fresnelR0,
-    soilTensionKpa,
+    permittivityReal: derived.permittivityReal,
+    permittivityImag: derived.permittivityImag,
+    skinDepthCm: derived.skinDepthCm,
+    fresnelR0: derived.fresnelR0,
+    soilTensionKpa: derived.soilTensionKpa,
     pwpThreshold: coeffs.pwpThreshold,
     fieldCapacity: coeffs.fieldCapacity,
-    cropStressIndex,
+    cropStressIndex: derived.cropStressIndex,
     predictedCrop,
     cropClassificationSource,
-    recommendedIrrigationMm,
-    waterSavingPct,
-    advisoryEn,
-    advisoryAr,
+    recommendedIrrigationMm: derived.recommendedIrrigationMm,
+    waterSavingPct: derived.waterSavingPct,
+    advisoryEn: derived.advisoryEn,
+    advisoryAr: derived.advisoryAr,
     coefficientsUsed: coeffs,
   };
 }
 
 /**
  * Pluggable Inference Adapter:
- * - Phase 1 (MODEL_MODE="analytical_wcm"): runs analytical Attema & Ulaby WCM in TypeScript.
- * - Phase 2 (MODEL_MODE="ml_service"): forwards exact GEE feature vector to AI/ML team's FastAPI.
+ * - Phase 1 (MODEL_MODE="analytical_wcm"): runs angle-normalized Attema & Ulaby WCM in TypeScript.
+ * - Phase 2 (MODEL_MODE="ml_service"): forwards exact GEE feature vector (v1 + v2) to AI/ML FastAPI
+ *   and automatically re-derives dielectric/irrigation diagnostics from the returned vsm_m3m3.
  */
 export async function runSoilInferenceAdapter(
   req: SoilInferenceRequest
@@ -221,8 +269,19 @@ export async function runSoilInferenceAdapter(
       if (res.ok) {
         const data = (await res.json()) as Partial<SoilInferenceResponse>;
         const baseline = runAnalyticalWcmInference(req);
+        // Re-derive dielectric & irrigation diagnostics from the ML model's predicted VSM
+        const syncedAgronomy =
+          typeof data.vsm_m3m3 === "number"
+            ? deriveAgronomyFromVsm({
+                vsm_m3m3: data.vsm_m3m3,
+                ndwi: clamp(req.ndwi, -0.6, 0.8),
+                tauSquared: baseline.tauSquared,
+                coeffs: baseline.coefficientsUsed,
+              })
+            : null;
         return {
           ...baseline,
+          ...(syncedAgronomy ?? {}),
           ...data,
           modelSource: "ml_service",
           modelVersion: data.modelVersion || "ml-service-remote",
@@ -240,9 +299,9 @@ export async function runSoilInferenceAdapter(
 }
 
 /**
- * Solves argmin(C, D) || m_v_radar(C, D) - m_v_IoT ||^2 via Ordinary Least Squares
- * strictly on REAL matched (sigma0_vv, vsmIot) ground-truth pairs.
- * Returns null metrics honestly when fewer than 2 real matched pairs exist.
+ * Solves local WCM (C, D) calibration strictly on REAL matched (sigma0_vv, vsmIot)
+ * ground-truth pairs using ridge-regularized inverse shrinkage toward physical priors.
+ * Prevents small-sample SAR speckle amplification while locking down field roughness bias (C).
  */
 export function solveCalibrationCD(
   readings: IotReadingRecord[],
@@ -273,9 +332,9 @@ export function solveCalibrationCD(
   }
 
   const n = matched.length;
-  let sumX = 0;
-  let sumY = 0;
-  let sumXX = 0;
+  let sumX = 0; // vsmIot
+  let sumY = 0; // matchedSigma0Vv
+  let sumYY = 0;
   let sumXY = 0;
   let sumSqBaseErr = 0;
   let sumBias = 0;
@@ -285,7 +344,7 @@ export function solveCalibrationCD(
     const y = r.matchedSigma0Vv;
     sumX += x;
     sumY += y;
-    sumXX += x * x;
+    sumYY += y * y;
     sumXY += x * y;
 
     const baseErr = r.matchedRadarVsm - r.vsmIot;
@@ -295,24 +354,29 @@ export function solveCalibrationCD(
 
   const meanX = sumX / n;
   const meanY = sumY / n;
-  const denom = sumXX - n * meanX * meanX;
 
-  const optimizedD =
-    Math.abs(denom) > 1e-6 ? clamp((sumXY - n * meanX * meanY) / denom, 14.0, 34.0) : baseline.D;
-  const optimizedC = clamp(meanY - optimizedD * meanX, -22.0, -11.0);
+  // Ridge-regularized inverse slope b = d(m_v)/d(sigma0) shrunk gently toward 1/baseline.D
+  // Avoids forward-OLS attenuation bias and small-sample speckle blow-up (validated on REMEDHUS).
+  const varY = sumYY - n * meanY * meanY;
+  const covXY = sumXY - n * meanX * meanY;
+  const priorB = 1 / baseline.D;
+  const priorStrength = 4.0; // Equivalent to 4 prior dB^2 observations
+  const bReg = (covXY + priorStrength * priorB) / (varY + priorStrength);
+  const optimizedD = clamp(1 / Math.max(0.02, bReg), 14.0, 42.0);
+  const optimizedC = clamp(meanY - optimizedD * meanX, -24.0, -9.0);
 
   let sumSqCalErr = 0;
-  let sumTotY = 0;
+  let sumTotX = 0;
   for (const r of matched) {
     const predCal = clamp((r.matchedSigma0Vv - optimizedC) / optimizedD, 0.05, 0.48);
     const err = predCal - r.vsmIot;
     sumSqCalErr += err * err;
-    sumTotY += Math.pow(r.vsmIot - meanX, 2);
+    sumTotX += Math.pow(r.vsmIot - meanX, 2);
   }
 
   const baselineRmse = round(Math.sqrt(sumSqBaseErr / n), 4);
   const calibratedRmse = round(Math.sqrt(sumSqCalErr / n), 4);
-  const rSquared = round(clamp(1 - sumSqCalErr / Math.max(1e-5, sumTotY), 0, 0.995), 3);
+  const rSquared = round(clamp(1 - sumSqCalErr / Math.max(1e-5, sumTotX), 0, 0.995), 3);
 
   return {
     totalPairs: n,

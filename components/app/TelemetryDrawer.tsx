@@ -182,6 +182,37 @@ export default function TelemetryDrawer({
               </strong>
             </span>
           </div>
+          {telemetry.agronomy.mlAnalytics && (
+            <div className="rounded-xl bg-pine/5 border border-teal/20 p-3 space-y-2 text-[11px] font-mono text-pine">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-teal uppercase">
+                  {isAr ? "توقعات ML (٦ أيام)" : "ML 6-Day Forecast"}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-pine text-lime font-bold text-[10px]">
+                  {isAr
+                    ? telemetry.agronomy.mlAnalytics.irrigationUrgencyAr
+                    : telemetry.agronomy.mlAnalytics.irrigationUrgencyEn}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-pine/80">
+                <span>
+                  +6d: <strong>{telemetry.agronomy.mlAnalytics.forecast6dVsm.toFixed(3)}</strong> (
+                  {telemetry.agronomy.mlAnalytics.forecast6dDelta >= 0 ? "+" : ""}
+                  {telemetry.agronomy.mlAnalytics.forecast6dDelta.toFixed(3)})
+                </span>
+                <span>
+                  P10–P90:{" "}
+                  <strong>
+                    {telemetry.agronomy.mlAnalytics.vsmP10.toFixed(2)}–
+                    {telemetry.agronomy.mlAnalytics.vsmP90.toFixed(2)}
+                  </strong>
+                </span>
+                <span>
+                  Conf: <strong>{telemetry.agronomy.mlAnalytics.confidencePct}%</strong>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 02 // Canopy Fusion (NDVI & NDWI) */}

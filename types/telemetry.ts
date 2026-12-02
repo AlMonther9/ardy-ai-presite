@@ -68,6 +68,22 @@ export interface TimeSeriesPoint {
   vsm: number;
 }
 
+export type IrrigationUrgencyCode = "hold" | "schedule" | "urgent" | "drainage_watch";
+
+export interface MlAnalyticsPayload {
+  vsmP10: number;
+  vsmP90: number;
+  uncertaintyHalfwidth: number;
+  confidencePct: number;
+  forecast6dVsm: number;
+  forecast6dDelta: number;
+  irrigationUrgency: IrrigationUrgencyCode;
+  irrigationUrgencyEn: string;
+  irrigationUrgencyAr: string;
+  wcmBaselineVsm: number;
+  deltaSarActive: boolean;
+}
+
 export interface FieldTelemetryResponse {
   metadata: {
     fieldId?: string;
@@ -126,6 +142,7 @@ export interface FieldTelemetryResponse {
     waterSavingPct: number;
     advisoryEn: string;
     advisoryAr: string;
+    mlAnalytics?: MlAnalyticsPayload;
   };
   tileLayers: {
     sarVvUrl: string | null;
@@ -152,6 +169,15 @@ export interface SoilInferenceRequest {
   incidenceAngleDeg: number;
   ndvi: number;
   ndwi: number;
+  ndre?: number | null;
+  soilTempC?: number | null;
+  s1PassDate?: string;
+  landCover?: {
+    vegetationPct: number;
+    bareSoilPct: number;
+    waterPct: number;
+  };
+  timeSeries?: TimeSeriesPoint[];
   soilType: SoilType;
   cropHint?: CropType;
   centroid?: [number, number];
@@ -181,6 +207,8 @@ export interface SoilInferenceResponse {
   advisoryEn: string;
   advisoryAr: string;
   coefficientsUsed: WcmCoefficients;
+  mlAnalytics?: MlAnalyticsPayload;
+  timeSeriesVsm?: Record<string, number>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
