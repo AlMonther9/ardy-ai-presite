@@ -2,10 +2,12 @@ import type {
   CalibrationSummary,
   CropClassificationSource,
   CropType,
+  FieldTelemetryResponse,
   IotReadingRecord,
   SoilInferenceRequest,
   SoilInferenceResponse,
   SoilType,
+  TimeSeriesPoint,
   WcmCoefficients,
 } from "@/types/telemetry";
 
@@ -296,6 +298,88 @@ export async function runSoilInferenceAdapter(
   }
 
   return runAnalyticalWcmInference(req);
+}
+
+/**
+ * Re-scores an already-fresh cached GEE snapshot through the active inference engine
+ * (e.g. upgrading a cached `analytical_wcm` snapshot to `ml_service` in ~150ms with zero GEE calls).
+ * Preserves the original `computedAt` timestamp so GEE map tile token TTL stays accurate.
+ */
+export async function rescoreCachedSnapshot(
+  snapshot: FieldTelemetryResponse,
+  cropHint?: CropType
+): Promise<FieldTelemetryResponse> {
+  const inf = await runSoilInferenceAdapter({
+    fieldId: snapshot.metadata.fieldId,
+    sigma0_vv_db: snapshot.radar.sigma0_vv_db,
+    sigma0_vh_db: snapshot.radar.sigma0_vh_db,
+    incidenceAngleDeg: snapshot.radar.incidenceAngleDeg,
+    ndvi: snapshot.optical.ndvi,
+    ndwi: snapshot.optical.ndwi,
+    ndre: snapshot.optical.ndre,
+    soilTempC: snapshot.agronomy.soilTempC,
+    s1PassDate: snapshot.metadata.s1PassDate,
+    landCover: snapshot.optical.landCover,
+    timeSeries: snapshot.timeSeries,
+    soilType: snapshot.metadata.soilType,
+    cropHint: cropHint ?? snapshot.agronomy.predictedCrop,
+    centroid: snapshot.metadata.centroid,
+  });
+
+  if (inf.modelSource === snapshot.metadata.modelSource) {
+    return snapshot;
+  }
+
+  const syncedTimeSeries: TimeSeriesPoint[] = snapshot.timeSeries.map((pt) => {
+    const mlPassVsm = inf.timeSeriesVsm?.[pt.date];
+    const vsm =
+      pt.date === snapshot.metadata.s1PassDate
+        ? inf.vsm_m3m3
+        : typeof mlPassVsm === "number"
+        ? mlPassVsm
+        : pt.vsm;
+    return { ...pt, vsm };
+  });
+
+  return {
+    ...snapshot,
+    metadata: {
+      ...snapshot.metadata,
+      modelSource: inf.modelSource,
+      wcmCoefficients: inf.coefficientsUsed,
+      cached: true,
+    },
+    radar: {
+      ...snapshot.radar,
+      sigma0_soil_db: inf.sigma0_soil_db,
+      sigma0_veg_db: inf.sigma0_veg_db,
+      tauSquared: inf.tauSquared,
+      skinDepthCm: inf.skinDepthCm,
+      fresnelR0: inf.fresnelR0,
+      permittivityReal: inf.permittivityReal,
+      permittivityImag: inf.permittivityImag,
+    },
+    optical: {
+      ...snapshot.optical,
+      laiEstimated: inf.laiEstimated,
+    },
+    agronomy: {
+      ...snapshot.agronomy,
+      vsm_m3m3: inf.vsm_m3m3,
+      pwpThreshold: inf.pwpThreshold,
+      fieldCapacity: inf.fieldCapacity,
+      soilTensionKpa: inf.soilTensionKpa,
+      cropStressIndex: inf.cropStressIndex,
+      predictedCrop: inf.predictedCrop,
+      cropClassificationSource: inf.cropClassificationSource,
+      recommendedIrrigationMm: inf.recommendedIrrigationMm,
+      waterSavingPct: inf.waterSavingPct,
+      advisoryEn: inf.advisoryEn,
+      advisoryAr: inf.advisoryAr,
+      mlAnalytics: inf.mlAnalytics,
+    },
+    timeSeries: syncedTimeSeries,
+  };
 }
 
 /**

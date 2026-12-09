@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import type { FieldAnalyzeRequest } from "@/types/telemetry";
+import type { FieldAnalyzeRequest, InferenceModelSource } from "@/types/telemetry";
 import { analyzeFieldWithGEE, getGEEConfigInfo } from "@/lib/gee";
 import { getCachedSnapshot, getFieldById, saveSnapshot } from "@/lib/repository";
+import { rescoreCachedSnapshot } from "@/lib/wcm";
 
 export const maxDuration = 60;
 
@@ -59,11 +60,23 @@ export async function POST(req: Request) {
       forceRefresh: body.forceRefresh,
     };
 
-    // Serve real cached GEE snapshot if fresh (90m window — safely within GEE ~2h map tile token TTL)
+    // Serve real cached GEE snapshot if fresh (90m window — safely within GEE ~2h map tile token TTL).
+    // If cached snapshot came from a different modelSource (e.g. analytical_wcm before ml_service was enabled),
+    // fast re-score its already-fetched GEE features through the active model (~150ms, 0 GEE calls) with safe fallback.
+    const desiredModelSource: InferenceModelSource =
+      process.env.MODEL_MODE === "ml_service" ? "ml_service" : "analytical_wcm";
+
     if (body.fieldId && !body.forceRefresh) {
-      const cached = await getCachedSnapshot(body.fieldId, 90);
+      const cached = await getCachedSnapshot(body.fieldId, 90, desiredModelSource);
       if (cached && cached.metadata.source === "gee_live") {
-        return NextResponse.json(cached);
+        if (cached.metadata.modelSource === desiredModelSource) {
+          return NextResponse.json(cached);
+        }
+        const rescored = await rescoreCachedSnapshot(cached, cropType);
+        if (rescored.metadata.modelSource === desiredModelSource) {
+          await saveSnapshot(body.fieldId, rescored);
+        }
+        return NextResponse.json(rescored);
       }
     }
 

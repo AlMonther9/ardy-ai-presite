@@ -10,6 +10,7 @@ import type {
   CropType,
   FieldRecord,
   FieldTelemetryResponse,
+  InferenceModelSource,
   IotIngestPayload,
   IotNodeRecord,
   IotReadingRecord,
@@ -267,29 +268,49 @@ export async function deleteField(id: string): Promise<boolean> {
 // ─────────────────────────────────────────────────────────────────────────────
 export async function getCachedSnapshot(
   fieldId: string,
-  maxAgeMinutes = 180
+  maxAgeMinutes = 90,
+  preferredModelSource?: InferenceModelSource
 ): Promise<FieldTelemetryResponse | null> {
   const cutoff = Date.now() - maxAgeMinutes * 60 * 1000;
   const prisma = getPrisma();
   if (prisma) {
     try {
-      const row = await prisma.satelliteSnapshot.findFirst({
-        where: { fieldId },
-        orderBy: { createdAt: "desc" },
-      });
-      if (row) {
+      const checkRow = (
+        row: { createdAt: Date; fullResponseJson: unknown } | null
+      ): FieldTelemetryResponse | null => {
+        if (!row) return null;
         const parsed = row.fullResponseJson as unknown as FieldTelemetryResponse;
         const computedTs = parsed?.metadata?.computedAt
           ? new Date(parsed.metadata.computedAt).getTime()
           : 0;
-        const freshTs = Math.max(row.createdAt.getTime(), Number.isFinite(computedTs) ? computedTs : 0);
-        if (freshTs >= cutoff) {
+        // Anchor freshness to true GEE tile creation time (computedAt) when valid so GEE tile tokens stay fresh
+        const tileAgeTs = Number.isFinite(computedTs) && computedTs > 0
+          ? computedTs
+          : row.createdAt.getTime();
+        if (tileAgeTs >= cutoff) {
           return {
             ...parsed,
             metadata: { ...parsed.metadata, cached: true },
           };
         }
+        return null;
+      };
+
+      if (preferredModelSource) {
+        const preferred = await prisma.satelliteSnapshot.findFirst({
+          where: { fieldId, modelSource: preferredModelSource },
+          orderBy: { createdAt: "desc" },
+        });
+        const hit = checkRow(preferred);
+        if (hit) return hit;
       }
+
+      const latest = await prisma.satelliteSnapshot.findFirst({
+        where: { fieldId },
+        orderBy: { createdAt: "desc" },
+      });
+      const fallbackHit = checkRow(latest);
+      if (fallbackHit) return fallbackHit;
     } catch {
       // Fall back to local store
     }
