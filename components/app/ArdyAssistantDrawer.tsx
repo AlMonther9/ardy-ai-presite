@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  Sparkles,
   X,
   Send,
   Trash2,
@@ -378,21 +377,17 @@ export default function ArdyAssistantDrawer({
 
   return (
     <>
-      {/* Floating Smoked-Glass Trigger Pill */}
+      {/* Floating Smoked-Glass Trigger Pill — clean, quiet ARDY brand tone */}
       <button
         type="button"
         onClick={openDrawer}
         aria-expanded={isOpen}
         aria-controls={dialogId}
-        className={`${triggerClassName} group inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full ardy-glass-floating border border-lime/40 hover:border-lime text-cream shadow-2xl transition-all hover:-translate-y-0.5 cursor-pointer`}
+        className={`${triggerClassName} inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl ardy-glass-pill border border-white/[0.16] hover:border-lime/55 text-cream hover:text-lime transition-colors cursor-pointer`}
       >
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-lime opacity-65" />
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-lime" />
-        </span>
-        <Sparkles className="w-4 h-4 text-lime group-hover:scale-110 transition-transform" />
-        <span className="text-xs font-bold tracking-wide">
-          {isAr ? "اسأل أرضي AI" : "Ask ARDY AI"}
+        <MessageSquare className="w-3.5 h-3.5 text-lime" />
+        <span className="text-xs font-semibold">
+          {isAr ? "اسأل أرضي" : "Ask ARDY"}
         </span>
       </button>
 
@@ -419,15 +414,12 @@ export default function ArdyAssistantDrawer({
             {/* Pinned Header */}
             <header className="shrink-0 px-4 py-3.5 border-b border-white/[0.11] flex items-center justify-between gap-2 bg-black/25">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-lime/15 border border-lime/40 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4 text-lime" />
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.14] flex items-center justify-center shrink-0">
+                  <MessageSquare className="w-4 h-4 text-lime" />
                 </div>
                 <div className="min-w-0">
-                  <h2 id={titleId} className="text-sm font-bold text-cream flex items-center gap-1.5">
-                    <span>{isAr ? "مساعد أرضي الذكي" : "ARDY AI Assistant"}</span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-lime/15 border border-lime/35 text-lime font-mono text-[9.5px] font-bold">
-                      LIVE
-                    </span>
+                  <h2 id={titleId} className="text-sm font-bold text-cream">
+                    {isAr ? "مساعد أرضي" : "ARDY Assistant"}
                   </h2>
                   <div className="flex items-center gap-1.5 text-[10.5px] text-cream/65 mt-0.5">
                     <Database className="w-3 h-3 text-lime/80 shrink-0" />

@@ -379,6 +379,11 @@ export default function FieldTwinClient() {
             layerOpacity={layerOpacity}
             onSelectField={handleSelectField}
             onToggleInspector={() => setInspectorOpen((v) => !v)}
+            onTileTokenExpired={() => {
+              if (selectedField && !refreshing) {
+                void fetchAnalysis(selectedField, true);
+              }
+            }}
             lang={lang}
           />
 

@@ -59,9 +59,9 @@ export async function POST(req: Request) {
       forceRefresh: body.forceRefresh,
     };
 
-    // Serve real cached GEE snapshot if fresh (3h window; user can click Re-Query to forceRefresh)
+    // Serve real cached GEE snapshot if fresh (90m window — safely within GEE ~2h map tile token TTL)
     if (body.fieldId && !body.forceRefresh) {
-      const cached = await getCachedSnapshot(body.fieldId, 180);
+      const cached = await getCachedSnapshot(body.fieldId, 90);
       if (cached && cached.metadata.source === "gee_live") {
         return NextResponse.json(cached);
       }

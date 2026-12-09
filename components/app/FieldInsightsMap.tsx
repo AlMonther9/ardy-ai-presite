@@ -21,6 +21,7 @@ interface FieldInsightsMapProps {
   layerOpacity: number;
   onSelectField: (field: FieldRecord) => void;
   onToggleInspector?: () => void;
+  onTileTokenExpired?: () => void;
   lang: "en" | "ar";
 }
 
@@ -33,6 +34,7 @@ export default function FieldInsightsMap({
   layerOpacity,
   onSelectField,
   onToggleInspector,
+  onTileTokenExpired,
   lang,
 }: FieldInsightsMapProps) {
   const isAr = lang === "ar";
@@ -48,6 +50,10 @@ export default function FieldInsightsMap({
   onSelectFieldRef.current = onSelectField;
   const onToggleInspectorRef = useRef(onToggleInspector);
   onToggleInspectorRef.current = onToggleInspector;
+  const onTileTokenExpiredRef = useRef(onTileTokenExpired);
+  onTileTokenExpiredRef.current = onTileTokenExpired;
+  const refreshedTokenUrlRef = useRef<string | null>(null);
+  const activeGeeTileUrlRef = useRef<string | null>(null);
   const selectedIdRef = useRef(selectedField?.id);
   selectedIdRef.current = selectedField?.id;
 
@@ -67,6 +73,7 @@ export default function FieldInsightsMap({
         return source.ndwiUrl ?? telemetry.tileLayers.ndwiUrl;
     }
   }, [telemetry, activeLayer, rasterMode]);
+  activeGeeTileUrlRef.current = activeGeeTileUrl;
 
   // 1. Mount full-bleed MapLibre GL satellite canvas
   useEffect(() => {
@@ -214,6 +221,26 @@ export default function FieldInsightsMap({
       setMapReady(true);
     });
 
+    // Gracefully absorb transient GEE tile 503/429 bursts and auto-refresh expired GEE map tokens
+    map.on("error", (ev) => {
+      const err = ev?.error as { status?: number; url?: string; message?: string } | undefined;
+      const errUrl = err?.url || err?.message || "";
+      const sourceId = (ev as { sourceId?: string }).sourceId;
+      const isGeeTile = errUrl.includes("earthengine.googleapis.com") || sourceId === "insights-gee-raster";
+      if (!isGeeTile) return;
+
+      const status = err?.status;
+      // Expired GEE map token (400/403/404) -> transparently refresh once for this URL
+      if ((status === 400 || status === 403 || status === 404) && activeGeeTileUrlRef.current) {
+        if (refreshedTokenUrlRef.current !== activeGeeTileUrlRef.current) {
+          refreshedTokenUrlRef.current = activeGeeTileUrlRef.current;
+          onTileTokenExpiredRef.current?.();
+        }
+      }
+      // Transient 503/429 GEE tile hiccup is non-fatal; keep console clean in Next.js dev overlay
+      console.warn(`[ARDY Map] Transient GEE tile notice (${status ?? "network"})`);
+    });
+
     mapRef.current = map;
     return () => {
       markersRef.current.forEach((m) => m.remove());
@@ -337,10 +364,18 @@ export default function FieldInsightsMap({
     if (map.getSource(geeSourceId)) map.removeSource(geeSourceId);
 
     if (activeGeeTileUrl && activeLayer !== "true_color") {
+      // Constrain tile fetches to the active parcel bbox & cap native zoom at 15 (10m Sentinel resolution)
+      // to eliminate zoom-16+ GEE 503 burst throttling while smoothly over-zooming in WebGL.
+      const fieldBounds = selectedField
+        ? calculatePolygonMetrics(selectedField.polygon).bbox
+        : undefined;
       map.addSource(geeSourceId, {
         type: "raster",
         tiles: [activeGeeTileUrl],
         tileSize: 256,
+        minzoom: 8,
+        maxzoom: 15,
+        ...(fieldBounds ? { bounds: fieldBounds } : {}),
       });
       map.addLayer(
         {
@@ -356,7 +391,7 @@ export default function FieldInsightsMap({
         "insights-fields-glow"
       );
     }
-  }, [activeGeeTileUrl, activeLayer, rasterMode, layerOpacity, mapReady]);
+  }, [activeGeeTileUrl, activeLayer, rasterMode, layerOpacity, mapReady, selectedField]);
 
   const handleRecenter = () => {
     if (!mapRef.current || !selectedField) return;

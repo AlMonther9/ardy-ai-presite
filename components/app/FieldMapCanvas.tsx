@@ -355,6 +355,16 @@ export default function FieldMapCanvas({
       setMapReady(true);
     });
 
+    // Gracefully absorb transient GEE tile 503/429 responses so MapLibre doesn't trigger uncaught console errors
+    map.on("error", (ev) => {
+      const err = ev?.error as { status?: number; url?: string; message?: string } | undefined;
+      const errUrl = err?.url || err?.message || "";
+      const sourceId = (ev as { sourceId?: string }).sourceId;
+      if (errUrl.includes("earthengine.googleapis.com") || sourceId === "ardy-gee-raster") {
+        console.warn(`[ARDY Map] Transient GEE tile notice (${err?.status ?? "network"})`);
+      }
+    });
+
     mapRef.current = map;
     return () => {
       setMapReady(false);
@@ -427,10 +437,16 @@ export default function FieldMapCanvas({
     if (map.getSource(geeSourceId)) map.removeSource(geeSourceId);
 
     if (activeGeeTileUrl && activeLayer !== "true_color") {
+      const fieldBounds = selectedField
+        ? calculatePolygonMetrics(selectedField.polygon).bbox
+        : undefined;
       map.addSource(geeSourceId, {
         type: "raster",
         tiles: [activeGeeTileUrl],
         tileSize: 256,
+        minzoom: 8,
+        maxzoom: 15,
+        ...(fieldBounds ? { bounds: fieldBounds } : {}),
       });
       map.addLayer(
         {
@@ -446,7 +462,7 @@ export default function FieldMapCanvas({
         "ardy-fields-outline"
       );
     }
-  }, [activeGeeTileUrl, activeLayer, rasterMode, layerOpacity, mapReady]);
+  }, [activeGeeTileUrl, activeLayer, rasterMode, layerOpacity, mapReady, selectedField]);
 
   // 5. Sync interactive polygon draft overlay while drawing
   useEffect(() => {
