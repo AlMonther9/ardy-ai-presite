@@ -562,3 +562,106 @@ dialog.ardy-dialog::backdrop {
 .maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
   filter: invert(96%) sepia(8%) saturate(300%) hue-rotate(340deg) brightness(104%);
 }
+
+/* Native Top-Layer Floating AI Drawer (modern-web-guidance: animate-to-from-top-layer & navigation-drawer) */
+dialog.ardy-chat-drawer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100svh;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.ardy-chat-drawer:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ardy-chat-drawer::backdrop {
+  background-color: rgba(6, 10, 10, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.ardy-chat-drawer .ardy-chat-sheet {
+  transition-property: transform, opacity;
+  transition-duration: 0.3s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ardy-chat-drawer .ardy-chat-sheet {
+    transform: translateX(28px);
+  }
+}
+
+dialog.ardy-chat-drawer[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.ardy-chat-drawer[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+dialog.ardy-chat-drawer[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(6, 10, 10, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  dialog.ardy-chat-drawer[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(6, 10, 10, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+dialog.ardy-chat-drawer[open]:where(:not([data-closing])) .ardy-chat-sheet {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@starting-style {
+  dialog.ardy-chat-drawer[open]:where(:not([data-closing])) .ardy-chat-sheet {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.ardy-chat-drawer[open]:where(:not([data-closing])) .ardy-chat-sheet {
+      transform: translateX(28px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.ardy-chat-drawer,
+  dialog.ardy-chat-drawer::backdrop,
+  dialog.ardy-chat-drawer .ardy-chat-sheet {
+    transition-duration: 0.1s;
+    transform: none !important;
+  }
+}
+
+/* Auto-growing Chat Textarea (modern-web-guidance: form-fields-automatically-fit-contents) */
+.ardy-chat-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 2.5lh;
+  max-block-size: 6lh;
+  resize: none;
+}

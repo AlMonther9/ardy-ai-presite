@@ -4,6 +4,8 @@ import path from "node:path";
 import type { Polygon } from "geojson";
 import type {
   CalibrationSummary,
+  ChatMessageRecord,
+  ChatRole,
   CreateFieldRequest,
   CropType,
   FieldRecord,
@@ -22,6 +24,7 @@ interface LocalStoreSchema {
   snapshots: Record<string, FieldTelemetryResponse>;
   iotNodes: IotNodeRecord[];
   iotReadings: IotReadingRecord[];
+  chatMessages: ChatMessageRecord[];
 }
 
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), "ardy-local-store.json");
@@ -34,6 +37,7 @@ function getInitialStore(): LocalStoreSchema {
     snapshots: {},
     iotNodes: [],
     iotReadings: [],
+    chatMessages: [],
   };
 }
 
@@ -47,6 +51,7 @@ function loadLocalStore(): LocalStoreSchema {
         snapshots: parsed.snapshots ?? {},
         iotNodes: parsed.iotNodes ?? [],
         iotReadings: parsed.iotReadings ?? [],
+        chatMessages: parsed.chatMessages ?? [],
       };
       return memoryStore;
     }
@@ -621,4 +626,224 @@ export async function ingestIotReading(payload: IotIngestPayload): Promise<{
 
   const calibration = solveCalibrationCD([reading, ...readings]);
   return { reading, calibration };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Field IoT Lookup & ARDY AI Chat Persistence (Neon Postgres via Prisma)
+// ─────────────────────────────────────────────────────────────────────────────
+export async function getFieldIotReadings(
+  fieldId: string,
+  limit = 5
+): Promise<IotReadingRecord[]> {
+  const safeLimit = Math.max(1, Math.min(limit, 20));
+  const prisma = getPrisma();
+  if (prisma) {
+    try {
+      const rows = await prisma.iotReading.findMany({
+        where: { fieldId },
+        orderBy: { recordedAt: "desc" },
+        take: safeLimit,
+        select: {
+          id: true,
+          nodeId: true,
+          fieldId: true,
+          recordedAt: true,
+          vsmIot: true,
+          permittivityReal: true,
+          soilTempC: true,
+          ecSalinityDsM: true,
+          batteryPct: true,
+          matchedRadarVsm: true,
+          matchedSigma0Vv: true,
+          matchedNdvi: true,
+          node: { select: { nodeCode: true } },
+          field: { select: { nameEn: true, soilType: true } },
+        },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        nodeId: r.nodeId,
+        nodeCode: r.node.nodeCode,
+        fieldId: r.fieldId,
+        fieldNameEn: r.field.nameEn,
+        soilType: r.field.soilType as SoilType,
+        recordedAt: r.recordedAt.toISOString(),
+        vsmIot: r.vsmIot,
+        permittivityReal: r.permittivityReal,
+        soilTempC: r.soilTempC,
+        ecSalinityDsM: r.ecSalinityDsM,
+        batteryPct: r.batteryPct,
+        matchedRadarVsm: r.matchedRadarVsm,
+        matchedSigma0Vv: r.matchedSigma0Vv,
+        matchedNdvi: r.matchedNdvi,
+        residualM3M3:
+          typeof r.matchedRadarVsm === "number"
+            ? Number((r.matchedRadarVsm - r.vsmIot).toFixed(4))
+            : null,
+      }));
+    } catch {
+      // Fall back to local store
+    }
+  }
+
+  const store = loadLocalStore();
+  return store.iotReadings.filter((r) => r.fieldId === fieldId).slice(0, safeLimit);
+}
+
+export async function getChatMessages(
+  conversationId: string,
+  limit = 20
+): Promise<{ messages: ChatMessageRecord[]; storage: "neon_postgres" | "local_fallback" }> {
+  const conv = conversationId.trim();
+  const safeLimit = Math.max(1, Math.min(limit, 50));
+  const prisma = getPrisma();
+
+  if (prisma) {
+    try {
+      const rows = await prisma.chatMessage.findMany({
+        where: { conversationId: conv },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: safeLimit,
+        select: {
+          id: true,
+          conversationId: true,
+          fieldId: true,
+          role: true,
+          content: true,
+          model: true,
+          createdAt: true,
+        },
+      });
+
+      return {
+        storage: "neon_postgres",
+        messages: rows.reverse().map((r) => ({
+          id: r.id,
+          conversationId: r.conversationId,
+          fieldId: r.fieldId,
+          role: (r.role === "assistant" ? "assistant" : "user") as ChatRole,
+          content: r.content,
+          model: r.model,
+          createdAt: r.createdAt.toISOString(),
+        })),
+      };
+    } catch {
+      // Fall back to local store
+    }
+  }
+
+  const store = loadLocalStore();
+  const filtered = store.chatMessages.filter((m) => m.conversationId === conv);
+  return {
+    storage: "local_fallback",
+    messages: filtered.slice(-safeLimit),
+  };
+}
+
+export async function saveChatExchange(params: {
+  conversationId: string;
+  fieldId?: string | null;
+  userMessage: string;
+  assistantMessage: string;
+  model: string;
+}): Promise<{ storage: "neon_postgres" | "local_fallback"; createdAt: string }> {
+  const conv = params.conversationId.trim();
+  const userText = params.userMessage.trim();
+  const assistantText = params.assistantMessage.trim();
+  const prisma = getPrisma();
+
+  if (prisma) {
+    try {
+      // Ensure FK fieldId exists before linking (preset slugs or transient IDs safely resolve to null)
+      let verifiedFieldId: string | null = null;
+      if (params.fieldId) {
+        const found = await prisma.field.findFirst({
+          where: { OR: [{ id: params.fieldId }, { slug: params.fieldId }] },
+          select: { id: true },
+        });
+        verifiedFieldId = found?.id ?? null;
+      }
+
+      const now = new Date();
+      const replyTime = new Date(now.getTime() + 1);
+
+      await prisma.$transaction([
+        prisma.chatMessage.create({
+          data: {
+            conversationId: conv,
+            fieldId: verifiedFieldId,
+            role: "user",
+            content: userText,
+            createdAt: now,
+          },
+        }),
+        prisma.chatMessage.create({
+          data: {
+            conversationId: conv,
+            fieldId: verifiedFieldId,
+            role: "assistant",
+            content: assistantText,
+            model: params.model,
+            createdAt: replyTime,
+          },
+        }),
+      ]);
+
+      return { storage: "neon_postgres", createdAt: replyTime.toISOString() };
+    } catch {
+      // Fall back to local store
+    }
+  }
+
+  const store = loadLocalStore();
+  const nowIso = new Date().toISOString();
+  const replyIso = new Date(Date.now() + 1).toISOString();
+  store.chatMessages.push(
+    {
+      id: `cm-u-${Date.now().toString(36)}`,
+      conversationId: conv,
+      fieldId: params.fieldId ?? null,
+      role: "user",
+      content: userText,
+      createdAt: nowIso,
+    },
+    {
+      id: `cm-a-${(Date.now() + 1).toString(36)}`,
+      conversationId: conv,
+      fieldId: params.fieldId ?? null,
+      role: "assistant",
+      content: assistantText,
+      model: params.model,
+      createdAt: replyIso,
+    }
+  );
+  // Keep local fallback bounded
+  if (store.chatMessages.length > 400) {
+    store.chatMessages = store.chatMessages.slice(-400);
+  }
+  persistLocalStore(store);
+  return { storage: "local_fallback", createdAt: replyIso };
+}
+
+export async function clearChatMessages(
+  conversationId: string
+): Promise<{ storage: "neon_postgres" | "local_fallback" }> {
+  const conv = conversationId.trim();
+  const prisma = getPrisma();
+
+  if (prisma) {
+    try {
+      await prisma.chatMessage.deleteMany({
+        where: { conversationId: conv },
+      });
+      return { storage: "neon_postgres" };
+    } catch {
+      // Fall back to local store
+    }
+  }
+
+  const store = loadLocalStore();
+  store.chatMessages = store.chatMessages.filter((m) => m.conversationId !== conv);
+  persistLocalStore(store);
+  return { storage: "local_fallback" };
 }

@@ -28,9 +28,10 @@ model Field {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  snapshots   SatelliteSnapshot[]
-  iotNodes    IotNode[]
-  iotReadings IotReading[]
+  snapshots    SatelliteSnapshot[]
+  iotNodes     IotNode[]
+  iotReadings  IotReading[]
+  chatMessages ChatMessage[]
 
   @@index([soilType])
   @@index([isPreset])
@@ -117,5 +118,19 @@ model CalibrationProfile {
   rSquared    Float
   sampleCount Int
   updatedAt   DateTime @updatedAt
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  fieldId        String?
+  field          Field?   @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  role           String   // "user" | "assistant"
+  content        String   @db.Text
+  model          String?
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([fieldId, createdAt])
 }
 

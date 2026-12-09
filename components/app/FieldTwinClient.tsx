@@ -37,6 +37,7 @@ import type {
 } from "@/types/telemetry";
 import AppShell from "./AppShell";
 import { SegmentedGradientBar, SegmentedShareBar } from "./SegmentedMeter";
+import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
 
 const FieldInsightsMap = dynamic(() => import("./FieldInsightsMap"), {
   ssr: false,
@@ -1141,6 +1142,15 @@ export default function FieldTwinClient() {
           )}
         </aside>
       </div>
+
+      {/* Floating Smoked-Glass ARDY AI Assistant Drawer */}
+      <ArdyAssistantDrawer
+        field={selectedField}
+        telemetry={telemetry}
+        iotReadings={fieldIotLogs}
+        lang={lang}
+        triggerClassName="fixed bottom-4 right-4 sm:right-24 lg:right-[518px] xl:right-[538px] z-30"
+      />
     </AppShell>
   );
 }

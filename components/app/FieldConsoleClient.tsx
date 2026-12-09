@@ -24,6 +24,7 @@ import type {
 import AppShell from "./AppShell";
 import TelemetryDrawer from "./TelemetryDrawer";
 import SaveFieldDialog from "./SaveFieldDialog";
+import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
 
 const FieldMapCanvas = dynamic(() => import("./FieldMapCanvas"), {
   ssr: false,
@@ -446,6 +447,14 @@ export default function FieldConsoleClient() {
         onCancel={() => setPendingPolygon(null)}
         onSave={handleSaveNewField}
         lang={lang}
+      />
+
+      {/* Floating Smoked-Glass ARDY AI Assistant Drawer */}
+      <ArdyAssistantDrawer
+        field={selectedField}
+        telemetry={telemetry}
+        lang={lang}
+        triggerClassName="fixed bottom-5 right-5 z-30"
       />
     </AppShell>
   );

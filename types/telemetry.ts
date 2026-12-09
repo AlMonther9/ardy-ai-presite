@@ -302,3 +302,49 @@ export interface SystemStatusResponse {
     webhookAuthEnabled: boolean;
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ARDY AI Field-Aware Chat Contracts (Proxied to Unified ML/AI Service + Neon DB)
+// ─────────────────────────────────────────────────────────────────────────────
+export type ChatRole = "user" | "assistant";
+
+export interface ChatMessageRecord {
+  id: string;
+  conversationId: string;
+  fieldId: string | null;
+  role: ChatRole;
+  content: string;
+  model?: string | null;
+  createdAt: string;
+}
+
+export interface ChatRequestPayload {
+  conversationId: string;
+  message: string;
+  fieldId?: string;
+  field?: Pick<
+    FieldRecord,
+    | "id"
+    | "slug"
+    | "nameEn"
+    | "nameAr"
+    | "region"
+    | "soilType"
+    | "cropType"
+    | "areaHectares"
+    | "areaFeddans"
+    | "centroid"
+    | "isPreset"
+  >;
+  telemetry?: Omit<FieldTelemetryResponse, "tileLayers"> | FieldTelemetryResponse;
+  iotReadings?: IotReadingRecord[];
+}
+
+export interface ChatResponsePayload {
+  status: "success";
+  model: string;
+  conversationId: string;
+  answer: string;
+  storage: "neon_postgres" | "local_fallback";
+  createdAt: string;
+}
