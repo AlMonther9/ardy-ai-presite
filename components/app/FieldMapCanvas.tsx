@@ -13,7 +13,6 @@ import {
   Compass,
   Eye,
   Satellite,
-  Loader2,
 } from "lucide-react";
 import type {
   FieldRecord,
@@ -614,10 +613,10 @@ export default function FieldMapCanvas({
         </button>
       </div>
 
-      {/* Loading Analysis Overlay Badge */}
+      {/* Loading Analysis Overlay Badge (Graceful Shimmer Skeleton Pill) */}
       {loadingAnalysis && (
-        <div className="absolute top-16 left-3.5 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl ardy-glass-pill text-lime font-mono text-xs">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        <div className="ardy-skeleton-dark absolute top-16 left-3.5 z-20 inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl ardy-glass-pill text-lime font-mono text-xs">
+          <span className="ardy-skel-bar h-2 w-7 rounded-full inline-block" aria-hidden="true" />
           <span>
             {isAr
               ? "جاري تحليل بيانات Sentinel-1/2..."

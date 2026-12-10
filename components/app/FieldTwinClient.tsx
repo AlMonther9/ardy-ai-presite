@@ -24,7 +24,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Radio,
-  Loader2,
   SlidersHorizontal,
   ArrowUpRight,
 } from "lucide-react";
@@ -38,13 +37,17 @@ import type {
 import AppShell from "./AppShell";
 import { SegmentedGradientBar, SegmentedShareBar } from "./SegmentedMeter";
 import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
+import {
+  FieldInspectorSkeleton,
+  FieldListSkeleton,
+  MapCanvasSkeleton,
+  SkeletonBar,
+} from "./ArdySkeleton";
 
 const FieldInsightsMap = dynamic(() => import("./FieldInsightsMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full bg-[#07191b] flex items-center justify-center font-mono text-xs text-lime">
-      Loading Copernicus Satellite Intelligence Map...
-    </div>
+    <MapCanvasSkeleton label="Preparing Copernicus Satellite Intelligence Map..." />
   ),
 });
 
@@ -541,12 +544,13 @@ export default function FieldTwinClient() {
                   </p>
                 </div>
               ) : loading || !telemetry || !humanInsights ? (
-                <div className="p-6 flex items-center justify-center gap-2 text-xs text-lime">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>
-                    {isAr ? "جاري قراءة حالة الحقل من القمر الصناعي..." : "Reading latest field health from orbit..."}
-                  </span>
-                </div>
+                <FieldInspectorSkeleton
+                  label={
+                    isAr
+                      ? "جاري قراءة حالة الحقل من القمر الصناعي..."
+                      : "Reading latest field health from orbit..."
+                  }
+                />
               ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto ardy-glass-scroll p-4 space-y-3.5">
                   {/* Plant Water Stress Meter */}
@@ -948,9 +952,11 @@ export default function FieldTwinClient() {
                     }. ${humanInsights.advisoryHuman.en}`}
               </p>
             ) : (
-              <p className="text-cream/65">
-                {isAr ? "جاري تجهيز ملخص حالة الحقل..." : "Preparing your field briefing..."}
-              </p>
+              <div className="ardy-skeleton-dark space-y-2 py-0.5" aria-busy="true">
+                <SkeletonBar className="h-2.5 w-[94%] rounded-md" />
+                <SkeletonBar className="h-2.5 w-[82%] rounded-md" />
+                <SkeletonBar className="h-2.5 w-[60%] rounded-md" />
+              </div>
             )}
           </div>
 
@@ -961,7 +967,10 @@ export default function FieldTwinClient() {
               <span>{isAr ? "المحصول والمساحة" : "Crop & Area"}</span>
             </div>
             <div className="space-y-1 max-h-[126px] overflow-y-auto ardy-glass-scroll pr-0.5">
-              {fields.map((f) => {
+              {loading && fields.length === 0 ? (
+                <FieldListSkeleton tone="dark" count={3} />
+              ) : (
+                fields.map((f) => {
                 const isActive = selectedField?.id === f.id;
                 return (
                   <button
@@ -994,7 +1003,7 @@ export default function FieldTwinClient() {
                     </span>
                   </button>
                 );
-              })}
+              }))}
             </div>
           </div>
 

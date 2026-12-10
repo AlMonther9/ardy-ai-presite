@@ -665,3 +665,142 @@ dialog.ardy-chat-drawer[open]:where(:not([data-closing])) .ardy-chat-sheet {
   max-block-size: 6lh;
   resize: none;
 }
+
+/* Native Confirmation Modal Dialog (stacks cleanly above top-layer drawers) */
+dialog.ardy-confirm-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(92vw, 380px);
+  max-width: 380px;
+  color: #f9f4ee;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.ardy-confirm-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ardy-confirm-dialog::backdrop {
+  background-color: rgba(4, 8, 8, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.2s;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ardy-confirm-dialog {
+    transform: scale(0.95);
+  }
+}
+
+dialog.ardy-confirm-dialog[open] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@starting-style {
+  dialog.ardy-confirm-dialog[open] {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.ardy-confirm-dialog[open] {
+      transform: scale(0.95);
+    }
+  }
+}
+
+dialog.ardy-confirm-dialog[open]::backdrop {
+  background-color: rgba(4, 8, 8, 0.62);
+  backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  dialog.ardy-confirm-dialog[open]::backdrop {
+    background-color: rgba(4, 8, 8, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.ardy-confirm-dialog,
+  dialog.ardy-confirm-dialog::backdrop {
+    transition-duration: 0.1s;
+    transform: none !important;
+  }
+}
+
+/* ARDY Skeleton Loading Design System (modern-web-guidance: skeleton) */
+.ardy-skeleton-dark {
+  --skeleton-tone: rgba(249, 244, 238, 0.09);
+  --skeleton-highlight: rgba(249, 244, 238, 0.20);
+}
+
+.ardy-skeleton-light {
+  --skeleton-tone: rgba(0, 41, 45, 0.09);
+  --skeleton-highlight: rgba(249, 244, 238, 0.72);
+}
+
+@supports (color: color-mix(in oklab, white, black)) {
+  .ardy-skeleton-dark {
+    --skeleton-tone: color-mix(in oklab, rgba(15, 19, 18, 0.78) 86%, #f9f4ee 14%);
+    --skeleton-highlight: color-mix(in oklab, rgba(15, 19, 18, 0.78) 72%, #c3db5f 8%, #f9f4ee 20%);
+  }
+
+  .ardy-skeleton-light {
+    --skeleton-tone: color-mix(in oklab, #f9f4ee 84%, #00292d 16%);
+    --skeleton-highlight: color-mix(in oklab, #f9f4ee 95%, #ffffff 5%);
+  }
+}
+
+.ardy-skel-bar {
+  background-color: var(--skeleton-tone);
+  border-radius: 0.5rem;
+  user-select: none;
+  pointer-events: none;
+}
+
+@keyframes ardy-shimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -140% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ardy-skel-bar {
+    background-image: linear-gradient(
+      110deg,
+      transparent 28%,
+      var(--skeleton-highlight) 50%,
+      transparent 72%
+    );
+    background-size: 220% 100%;
+    background-attachment: fixed;
+    animation: ardy-shimmer 1.65s linear infinite;
+  }
+}
+
+@media (forced-colors: active) {
+  .ardy-skeleton-dark,
+  .ardy-skeleton-light {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+
+  .ardy-skel-bar {
+    forced-color-adjust: none;
+    background-image: none !important;
+    animation: none !important;
+  }
+}

@@ -25,13 +25,19 @@ import AppShell from "./AppShell";
 import TelemetryDrawer from "./TelemetryDrawer";
 import SaveFieldDialog from "./SaveFieldDialog";
 import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
+import {
+  FieldListSkeleton,
+  MapCanvasSkeleton,
+  TelemetryPanelSkeleton,
+} from "./ArdySkeleton";
 
 const FieldMapCanvas = dynamic(() => import("./FieldMapCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[520px] sm:h-[620px] rounded-[28px] bg-[#002428] border border-teal/30 flex items-center justify-center text-lime font-mono text-xs">
-      Initializing MapLibre GL Satellite Engine...
-    </div>
+    <MapCanvasSkeleton
+      className="w-full h-[520px] sm:h-[620px] rounded-[28px] border border-teal/30"
+      label="Initializing MapLibre GL Satellite Engine..."
+    />
   ),
 });
 
@@ -215,9 +221,7 @@ export default function FieldConsoleClient() {
             </div>
 
             {loadingFields ? (
-              <div className="py-8 text-center font-mono text-xs text-pine/60">
-                Loading field polygons...
-              </div>
+              <FieldListSkeleton tone="light" count={4} />
             ) : (
               <div className="space-y-2 max-h-[470px] overflow-y-auto pr-1">
                 {fields.map((field) => {
@@ -420,7 +424,7 @@ export default function FieldConsoleClient() {
           />
 
           {/* Live Telemetry HUD, WCM Vector, 90-Day Recharts Chart & Pass History */}
-          {selectedField && telemetry ? (
+          {selectedField && telemetry && !loadingAnalysis ? (
             <TelemetryDrawer
               field={selectedField}
               telemetry={telemetry}
@@ -428,12 +432,20 @@ export default function FieldConsoleClient() {
               onSelectPassDate={setSelectedPassDate}
               lang={lang}
             />
+          ) : loadingAnalysis ? (
+            <TelemetryPanelSkeleton
+              label={
+                isAr
+                  ? "جاري استرجاع بيانات Sentinel-1 و Sentinel-2..."
+                  : "Fetching Sentinel-1 SAR & Sentinel-2 Optical zonal telemetry..."
+              }
+            />
           ) : (
             <div className="rounded-[24px] bg-white/60 border border-teal/15 p-10 text-center font-mono text-xs text-pine/65 flex flex-col items-center gap-2">
               <Layers className="w-6 h-6 text-teal" />
               <span>
-                {loadingAnalysis
-                  ? "Fetching Sentinel-1 SAR & Sentinel-2 Optical zonal telemetry..."
+                {isAr
+                  ? "اختر حقلاً أو ارسم مضلعاً على الخريطة لعرض التحليل."
                   : "Select a field or draw a polygon on the satellite canvas to inspect telemetry."}
               </span>
             </div>

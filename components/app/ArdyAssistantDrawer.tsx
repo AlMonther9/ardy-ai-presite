@@ -9,12 +9,12 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   X,
   Send,
   Trash2,
-  Loader2,
   Database,
   Satellite,
   AlertTriangle,
@@ -27,6 +27,7 @@ import type {
   FieldTelemetryResponse,
   IotReadingRecord,
 } from "@/types/telemetry";
+import { ChatHistorySkeleton, ChatReplySkeleton } from "./ArdySkeleton";
 
 interface ArdyAssistantDrawerProps {
   field: FieldRecord | null;
@@ -38,6 +39,10 @@ interface ArdyAssistantDrawerProps {
 }
 
 const SESSION_STORAGE_KEY = "ardy_chat_client_session_v1";
+const WIDTH_STORAGE_KEY = "ardy_chat_drawer_width_v1";
+const DEFAULT_DRAWER_WIDTH = 430;
+const MIN_DRAWER_WIDTH = 340;
+const MAX_DRAWER_WIDTH = 860;
 
 function getOrCreateClientSession(): string {
   if (typeof window === "undefined") return "web";
@@ -52,6 +57,14 @@ function getOrCreateClientSession(): string {
   } catch {
     return "web";
   }
+}
+
+function clampDrawerWidth(px: number): number {
+  const viewportCap =
+    typeof window !== "undefined"
+      ? Math.max(MIN_DRAWER_WIDTH, Math.floor(window.innerWidth * 0.94))
+      : MAX_DRAWER_WIDTH;
+  return Math.round(Math.max(MIN_DRAWER_WIDTH, Math.min(px, MAX_DRAWER_WIDTH, viewportCap)));
 }
 
 let cachedSupportsDisplayTransition: boolean | undefined;
@@ -91,8 +104,11 @@ export default function ArdyAssistantDrawer({
   const dialogId = useId();
   const titleId = useId();
   const inputId = useId();
+  const confirmTitleId = useId();
+  const confirmDescId = useId();
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const confirmDialogRef = useRef<HTMLDialogElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -107,9 +123,37 @@ export default function ArdyAssistantDrawer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [storageMode, setStorageMode] = useState<"neon_postgres" | "local_fallback" | null>(null);
   const [serviceConfigured, setServiceConfigured] = useState<boolean>(true);
+  const [liveStatus, setLiveStatus] = useState<string>("");
+
+  // Draggable drawer width state (persisted in localStorage)
+  const [drawerWidth, setDrawerWidth] = useState<number>(DEFAULT_DRAWER_WIDTH);
+  const [isResizing, setIsResizing] = useState(false);
+  const dragStartRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  // Fast word-by-word typewriter state for newly arrived assistant replies
+  const [typingState, setTypingState] = useState<{
+    messageId: string;
+    tokens: string[];
+    visibleCount: number;
+  } | null>(null);
 
   useEffect(() => {
     setClientSession(getOrCreateClientSession());
+    try {
+      const savedWidth = Number(window.localStorage.getItem(WIDTH_STORAGE_KEY));
+      if (Number.isFinite(savedWidth) && savedWidth >= MIN_DRAWER_WIDTH) {
+        setDrawerWidth(clampDrawerWidth(savedWidth));
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  // Keep drawer width clamped on viewport resize
+  useEffect(() => {
+    const onResize = () => setDrawerWidth((w) => clampDrawerWidth(w));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const conversationId = useMemo(() => {
@@ -117,10 +161,39 @@ export default function ArdyAssistantDrawer({
     return `ardy-${clientSession}-${fieldKey}`.slice(0, 100);
   }, [clientSession, field?.id]);
 
+  // Word-by-word fast reveal timer
+  useEffect(() => {
+    if (!typingState) return;
+    if (typingState.visibleCount >= typingState.tokens.length) {
+      setTypingState(null);
+      return;
+    }
+
+    const total = typingState.tokens.length;
+    // Fast natural cadence: ~1.3s to ~2.2s even for longer answers
+    const step = total > 85 ? 3 : total > 40 ? 2 : 1;
+    const intervalMs = 26;
+
+    const timer = window.setTimeout(() => {
+      setTypingState((prev) =>
+        prev
+          ? {
+              ...prev,
+              visibleCount: Math.min(prev.tokens.length, prev.visibleCount + step),
+            }
+          : null
+      );
+    }, intervalMs);
+
+    return () => window.clearTimeout(timer);
+  }, [typingState]);
+
   // Load durable Neon Postgres history whenever drawer opens or active field changes
   const fetchHistory = useCallback(async (convId: string) => {
     setLoadingHistory(true);
     setErrorMsg(null);
+    setTypingState(null);
+    setLiveStatus(isAr ? "جاري تحميل المحادثة..." : "Loading conversation...");
     try {
       const res = await fetch(`/api/chat?conversationId=${encodeURIComponent(convId)}`);
       if (res.ok) {
@@ -137,8 +210,9 @@ export default function ArdyAssistantDrawer({
       // Keep UI functional even if history load fails transiently
     } finally {
       setLoadingHistory(false);
+      setLiveStatus("");
     }
-  }, []);
+  }, [isAr]);
 
   useEffect(() => {
     if (isOpen && clientSession) {
@@ -146,12 +220,15 @@ export default function ArdyAssistantDrawer({
     }
   }, [isOpen, conversationId, clientSession, fetchHistory]);
 
-  // Smooth auto-scroll to newest message
+  // Smooth auto-scroll to newest message & during typewriter reveal
   useEffect(() => {
     if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      messagesEndRef.current?.scrollIntoView({
+        behavior: typingState ? "auto" : "smooth",
+        block: "end",
+      });
     }
-  }, [messages, sending, isOpen]);
+  }, [messages, sending, isOpen, typingState?.visibleCount]);
 
   const openDrawer = useCallback(() => {
     const dialog = dialogRef.current;
@@ -189,7 +266,7 @@ export default function ArdyAssistantDrawer({
     setIsOpen(false);
   }, []);
 
-  // Intercept native Escape cancel so exit animation runs cleanly
+  // Intercept native Escape cancel on the main drawer so exit animation runs cleanly
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -208,14 +285,105 @@ export default function ArdyAssistantDrawer({
     };
   }, [closeDrawer]);
 
+  const executeClearConversation = useCallback(async () => {
+    if (sending) return;
+    setErrorMsg(null);
+    setTypingState(null);
+    setMessages([]);
+    try {
+      await fetch(`/api/chat?conversationId=${encodeURIComponent(conversationId)}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // Ignore transient delete errors
+    }
+  }, [sending, conversationId]);
+
+  // Native confirmation <dialog> close handler (modern-web-guidance: dialog)
+  useEffect(() => {
+    const confirmDialog = confirmDialogRef.current;
+    if (!confirmDialog) return;
+    const onClose = () => {
+      const choice = confirmDialog.returnValue;
+      confirmDialog.returnValue = "";
+      if (choice === "confirm") {
+        void executeClearConversation();
+      }
+    };
+    confirmDialog.addEventListener("close", onClose);
+    return () => confirmDialog.removeEventListener("close", onClose);
+  }, [executeClearConversation]);
+
+  const requestClearConfirmation = () => {
+    if (sending || messages.length === 0) return;
+    const confirmDialog = confirmDialogRef.current;
+    if (confirmDialog && !confirmDialog.open) {
+      confirmDialog.returnValue = "";
+      confirmDialog.showModal();
+    }
+  };
+
+  // Pointer-capture left-edge drag resizing
+  const handleResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartRef.current = { startX: e.clientX, startWidth: drawerWidth };
+    setIsResizing(true);
+  };
+
+  const handleResizePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    // Drawer is anchored to the right viewport edge: dragging left increases width
+    const delta = dragStartRef.current.startX - e.clientX;
+    setDrawerWidth(clampDrawerWidth(dragStartRef.current.startWidth + delta));
+  };
+
+  const handleResizePointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    const finalWidth = clampDrawerWidth(
+      dragStartRef.current.startWidth + (dragStartRef.current.startX - e.clientX)
+    );
+    dragStartRef.current = null;
+    setIsResizing(false);
+    setDrawerWidth(finalWidth);
+    try {
+      window.localStorage.setItem(WIDTH_STORAGE_KEY, String(finalWidth));
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
+  const handleResizeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const next = clampDrawerWidth(drawerWidth + 32);
+      setDrawerWidth(next);
+      try {
+        window.localStorage.setItem(WIDTH_STORAGE_KEY, String(next));
+      } catch {}
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      const next = clampDrawerWidth(drawerWidth - 32);
+      setDrawerWidth(next);
+      try {
+        window.localStorage.setItem(WIDTH_STORAGE_KEY, String(next));
+      } catch {}
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setDrawerWidth(DEFAULT_DRAWER_WIDTH);
+    }
+  };
+
   const sendQuestion = useCallback(
     async (rawText: string) => {
       const text = rawText.trim();
       if (!text || sending) return;
 
       setErrorMsg(null);
+      setTypingState(null);
       setInput("");
       setSending(true);
+      setLiveStatus(isAr ? "مساعد أرضي يحلل بيانات الحقل..." : "ARDY is reviewing field readings...");
 
       const optimisticId = `tmp-u-${Date.now()}`;
       const optimisticUser: ChatMessageRecord = {
@@ -229,7 +397,6 @@ export default function ArdyAssistantDrawer({
       setMessages((prev) => [...prev, optimisticUser]);
 
       try {
-        // Send exact telemetry currently shown on screen (no extra GEE re-query)
         const fieldSummary = field
           ? {
               id: field.id,
@@ -280,7 +447,7 @@ export default function ArdyAssistantDrawer({
           setErrorMsg(
             isAr
               ? payload.errorAr || payload.error || "تعذّر الوصول للمساعد الذكي حالياً."
-              : payload.error || "Unable to reach ARDY AI right now."
+              : payload.error || "Unable to reach ARDY right now."
           );
           return;
         }
@@ -288,8 +455,9 @@ export default function ArdyAssistantDrawer({
         if (payload.storage) setStorageMode(payload.storage);
         setServiceConfigured(true);
 
+        const newMsgId = `cm-a-${Date.now()}`;
         const assistantMsg: ChatMessageRecord = {
-          id: `cm-a-${Date.now()}`,
+          id: newMsgId,
           conversationId,
           fieldId: field?.id ?? null,
           role: "assistant",
@@ -298,16 +466,32 @@ export default function ArdyAssistantDrawer({
           createdAt: payload.createdAt || new Date().toISOString(),
         };
         setMessages((prev) => [...prev, assistantMsg]);
+
+        // Trigger fast word-by-word reveal unless the user prefers reduced motion
+        const prefersReducedMotion =
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (!prefersReducedMotion) {
+          const tokens = payload.answer.match(/\S+\s*/g) ?? [payload.answer];
+          if (tokens.length > 1) {
+            setTypingState({
+              messageId: newMsgId,
+              tokens,
+              visibleCount: Math.min(2, tokens.length),
+            });
+          }
+        }
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
         setInput(text);
         setErrorMsg(
           isAr
             ? "فشل الاتصال بالخادم، تأكد من الاتصال بالإنترنت وحاول مرة أخرى."
-            : "Network error while contacting ARDY AI. Please try again."
+            : "Network error while contacting ARDY. Please try again."
         );
       } finally {
         setSending(false);
+        setLiveStatus("");
         textareaRef.current?.focus();
       }
     },
@@ -327,19 +511,6 @@ export default function ArdyAssistantDrawer({
         return;
       }
       formRef.current?.requestSubmit();
-    }
-  };
-
-  const handleClear = async () => {
-    if (sending) return;
-    setErrorMsg(null);
-    setMessages([]);
-    try {
-      await fetch(`/api/chat?conversationId=${encodeURIComponent(conversationId)}`, {
-        method: "DELETE",
-      });
-    } catch {
-      // Ignore transient delete errors
     }
   };
 
@@ -377,6 +548,11 @@ export default function ArdyAssistantDrawer({
 
   return (
     <>
+      {/* Persistent status announcer outside skeleton containers (modern-web-guidance: skeleton) */}
+      <p role="status" className="sr-only">
+        {liveStatus}
+      </p>
+
       {/* Floating Smoked-Glass Trigger Pill — clean, quiet ARDY brand tone */}
       <button
         type="button"
@@ -391,13 +567,14 @@ export default function ArdyAssistantDrawer({
         </span>
       </button>
 
-      {/* Top-Layer Native <dialog> Slide-Over Assistant Drawer */}
+      {/* Top-Layer Native <dialog> Resizable Slide-Over Assistant Drawer */}
       <dialog
         ref={dialogRef}
         id={dialogId}
         dir={isAr ? "rtl" : "ltr"}
         aria-labelledby={titleId}
         onClick={(e) => {
+          if (isResizing) return;
           if (sheetRef.current && !sheetRef.current.contains(e.target as Node)) {
             void closeDrawer();
           }
@@ -409,8 +586,47 @@ export default function ArdyAssistantDrawer({
         >
           <div
             ref={sheetRef}
-            className="ardy-chat-sheet w-full max-w-[430px] h-full rounded-[24px] ardy-glass-floating text-cream flex flex-col overflow-hidden border border-white/[0.16]"
+            style={{ width: `min(${drawerWidth}px, 94vw)` }}
+            className={`ardy-chat-sheet relative h-full rounded-[24px] ardy-glass-floating text-cream flex flex-col overflow-hidden border border-white/[0.16] ${
+              isResizing ? "select-none !transition-none" : ""
+            }`}
           >
+            {/* Tactile Left-Edge Drag Resize Handle (mouse, touch, and keyboard) */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={isAr ? "اسحب لتغيير عرض نافذة المحادثة" : "Drag to resize assistant drawer"}
+              aria-valuemin={MIN_DRAWER_WIDTH}
+              aria-valuemax={MAX_DRAWER_WIDTH}
+              aria-valuenow={drawerWidth}
+              tabIndex={0}
+              title={
+                isAr
+                  ? "اسحب لتوسيع المحادثة (نقر مزدوج لإعادة الضبط)"
+                  : "Drag to resize drawer (double-click to reset)"
+              }
+              onPointerDown={handleResizePointerDown}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={handleResizePointerEnd}
+              onPointerCancel={handleResizePointerEnd}
+              onDoubleClick={() => {
+                setDrawerWidth(DEFAULT_DRAWER_WIDTH);
+                try {
+                  window.localStorage.setItem(WIDTH_STORAGE_KEY, String(DEFAULT_DRAWER_WIDTH));
+                } catch {}
+              }}
+              onKeyDown={handleResizeKeyDown}
+              className="hidden sm:flex group absolute top-0 bottom-0 left-0 w-3 z-30 cursor-ew-resize items-center justify-center touch-none focus:outline-none"
+            >
+              <span
+                className={`w-1 rounded-full transition-all ${
+                  isResizing
+                    ? "h-16 bg-lime shadow-[0_0_12px_rgba(195,219,95,0.6)]"
+                    : "h-10 bg-white/15 group-hover:h-14 group-hover:bg-lime/75 group-focus-visible:bg-lime"
+                }`}
+              />
+            </div>
+
             {/* Pinned Header */}
             <header className="shrink-0 px-4 py-3.5 border-b border-white/[0.11] flex items-center justify-between gap-2 bg-black/25">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -440,11 +656,11 @@ export default function ArdyAssistantDrawer({
                 {messages.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleClear}
+                    onClick={requestClearConfirmation}
                     disabled={sending}
-                    title={isAr ? "محادثة جديدة" : "Clear conversation"}
-                    aria-label={isAr ? "مسح المحادثة" : "Clear conversation"}
-                    className="p-2 rounded-xl text-cream/65 hover:text-cream hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                    title={isAr ? "حذف المحادثة" : "Delete conversation"}
+                    aria-label={isAr ? "حذف المحادثة" : "Delete conversation"}
+                    className="p-2 rounded-xl text-cream/65 hover:text-red-300 hover:bg-red-500/10 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -488,10 +704,7 @@ export default function ArdyAssistantDrawer({
               )}
 
               {loadingHistory ? (
-                <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-cream/65">
-                  <Loader2 className="w-5 h-5 animate-spin text-lime" />
-                  <span>{isAr ? "جاري استرجاع المحادثة..." : "Loading conversation history..."}</span>
-                </div>
+                <ChatHistorySkeleton />
               ) : messages.length === 0 ? (
                 <div className="space-y-4 pt-2">
                   <div className="rounded-2xl bg-white/[0.05] border border-white/[0.10] p-4 space-y-2">
@@ -500,7 +713,7 @@ export default function ArdyAssistantDrawer({
                       <span>
                         {isAr
                           ? "أهلاً بك! أنا مساعد أرضي الزراعي"
-                          : "Hi! I am ARDY AI Field Engineer"}
+                          : "Hi! I am ARDY Field Assistant"}
                       </span>
                     </div>
                     <p className="text-xs text-cream/80 leading-relaxed">
@@ -532,6 +745,11 @@ export default function ArdyAssistantDrawer({
               ) : (
                 messages.map((msg) => {
                   const isUser = msg.role === "user";
+                  const isTyping = !isUser && typingState?.messageId === msg.id;
+                  const displayedContent = isTyping
+                    ? typingState.tokens.slice(0, typingState.visibleCount).join("")
+                    : msg.content;
+
                   return (
                     <div
                       key={msg.id}
@@ -539,13 +757,29 @@ export default function ArdyAssistantDrawer({
                     >
                       <div
                         dir="auto"
+                        onClick={() => {
+                          if (isTyping) setTypingState(null);
+                        }}
+                        title={
+                          isTyping
+                            ? isAr
+                              ? "اضغط لإظهار الرد كاملاً فوراً"
+                              : "Click to show full reply immediately"
+                            : undefined
+                        }
                         className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-wrap break-words ${
                           isUser
                             ? "bg-lime text-pine font-medium rounded-ee-sm shadow-md"
                             : "bg-white/[0.08] border border-white/[0.12] text-cream rounded-es-sm"
-                        }`}
+                        } ${isTyping ? "cursor-pointer" : ""}`}
                       >
-                        {msg.content}
+                        {displayedContent}
+                        {isTyping && (
+                          <span
+                            aria-hidden="true"
+                            className="inline-block w-1.5 h-3.5 bg-lime/85 align-middle ms-1 rounded-xs animate-pulse"
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -553,12 +787,13 @@ export default function ArdyAssistantDrawer({
               )}
 
               {sending && (
-                <div className="flex justify-start">
-                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-es-sm bg-white/[0.07] border border-white/[0.12] px-3.5 py-2.5 text-xs text-lime">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>{isAr ? "أرضي بيراجع بيانات الحقل..." : "Reviewing live field telemetry..."}</span>
-                  </div>
-                </div>
+                <ChatReplySkeleton
+                  label={
+                    isAr
+                      ? "أرضي يراجع قراءات الحقل..."
+                      : "Reviewing live field telemetry..."
+                  }
+                />
               )}
 
               {errorMsg && (
@@ -607,26 +842,78 @@ export default function ArdyAssistantDrawer({
                   aria-label={isAr ? "إرسال السؤال" : "Send message"}
                   className="shrink-0 w-9 h-9 rounded-xl bg-lime hover:bg-lime/90 disabled:opacity-40 disabled:cursor-not-allowed text-pine flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  {sending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
+                  <Send className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-[10px] text-cream/45 mt-1.5 px-1 flex items-center justify-between">
+              <p className="text-[10px] text-cream/50 mt-1.5 px-1 flex items-center justify-between gap-2">
                 <span>
                   {isAr
-                    ? "تقديرات فضائية ونماذج ذكاء اصطناعي — ليست تشخيصاً لأمراض"
-                    : "Satellite & ML estimates — not a disease diagnosis"}
+                    ? "تقديرات فضائية وذكاء اصطناعي قد تحتمل الخطأ — يُنصح بالتحقق الميداني قبل قرارات الري"
+                    : "Satellite & AI estimates may vary — verify in-field before irrigating"}
                 </span>
-                <span className="font-mono hidden sm:inline">Enter ↵</span>
+                <span className="font-mono hidden sm:inline shrink-0">Enter ↵</span>
               </p>
             </form>
           </div>
         </div>
       </dialog>
+
+      {/* Native Modal Confirmation Dialog for Deleting Chat (modern-web-guidance: dialog) */}
+      <dialog
+        ref={confirmDialogRef}
+        dir={isAr ? "rtl" : "ltr"}
+        aria-labelledby={confirmTitleId}
+        aria-describedby={confirmDescId}
+        {...({ closedby: "any" } as Record<string, string>)}
+        onClick={(e) => {
+          const dialog = confirmDialogRef.current;
+          if (!dialog || e.target !== dialog) return;
+          const r = dialog.getBoundingClientRect();
+          const outside =
+            e.clientX < r.left ||
+            e.clientX > r.right ||
+            e.clientY < r.top ||
+            e.clientY > r.bottom;
+          if (outside) dialog.close("cancel");
+        }}
+        className="ardy-confirm-dialog"
+      >
+        <div className="rounded-[22px] ardy-glass-floating border border-white/[0.16] p-5 space-y-4 text-cream">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-red-500/15 border border-red-400/35 flex items-center justify-center shrink-0">
+              <Trash2 className="w-4 h-4 text-red-300" />
+            </div>
+            <div className="space-y-1">
+              <h1 id={confirmTitleId} className="text-sm font-bold text-cream">
+                {isAr ? "حذف هذه المحادثة؟" : "Delete this conversation?"}
+              </h1>
+              <p id={confirmDescId} className="text-xs text-cream/70 leading-relaxed">
+                {isAr
+                  ? "سيتم مسح سجل رسائل هذا الحقل نهائياً من قاعدة البيانات ولا يمكن التراجع عن ذلك."
+                  : "This will permanently clear this field's chat history from Neon Postgres and cannot be undone."}
+              </p>
+            </div>
+          </div>
+
+          <form method="dialog" className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="submit"
+              value="cancel"
+              autoFocus
+              className="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-xs font-semibold text-cream transition-colors cursor-pointer"
+            >
+              {isAr ? "إلغاء" : "Cancel"}
+            </button>
+            <button
+              type="submit"
+              value="confirm"
+              className="px-3.5 py-2 rounded-xl bg-red-500/85 hover:bg-red-500 text-xs font-bold text-white transition-colors cursor-pointer"
+            >
+              {isAr ? "حذف المحادثة" : "Delete Chat"}
+            </button>
+          </form>
+        </div>
+      </dialog>
     </>
   );
 }
-

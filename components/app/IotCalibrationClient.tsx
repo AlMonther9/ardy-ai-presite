@@ -29,6 +29,7 @@ import type {
   SoilType,
 } from "@/types/telemetry";
 import AppShell from "./AppShell";
+import { IotDashboardSkeleton } from "./ArdySkeleton";
 
 const GATEWAY_CURL_SNIPPET = `curl -X POST https://ardy-proj.vercel.app/api/iot/ingest \\
   -H "Content-Type: application/json" \\
@@ -157,6 +158,9 @@ export default function IotCalibrationClient() {
             </button>
           </div>
         </div>
+
+        {/* Graceful Skeleton Loading while Neon Postgres probe data loads */}
+        {loading && !calibration && <IotDashboardSkeleton />}
 
         {/* Honest Awaiting Hardware Notice when 0 real packets have arrived */}
         {!loading && nodes.length === 0 && readings.length === 0 && (
