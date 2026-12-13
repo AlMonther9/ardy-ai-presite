@@ -737,12 +737,12 @@ export default function ArdyAssistantDrawer({
             {/* Scrollable Messages Area */}
             <div className="flex-1 min-h-0 overflow-y-auto ardy-glass-scroll px-4 py-4 space-y-3">
               {!serviceConfigured && (
-                <div className="rounded-xl bg-amber-500/15 border border-amber-400/35 p-3 text-[11.5px] text-amber-100 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <div className="rounded-xl bg-white/[0.06] border border-white/[0.14] p-3.5 text-[11.5px] text-cream/85 flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-lime shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
                     {isAr
-                      ? "خدمة المساعد الذكي غير متصلة بعد في إعدادات الخادم (ML_SERVICE_URL / CHAT_SERVICE_URL)."
-                      : "ARDY AI service URL is not configured on this server yet (set ML_SERVICE_URL or CHAT_SERVICE_URL)."}
+                      ? "مساعد أرضي غير متاح مؤقتاً حالياً أثناء تجهيز خدمة الذكاء الاصطناعي السحابية. يمكنك الاستمرار في استكشاف قراءات القمر الصناعي وتوصيات الري على الخريطة."
+                      : "ARDY Assistant is temporarily offline while our AI engine finishes cloud deployment. You can still inspect live satellite moisture readings and irrigation guidance across all fields."}
                   </p>
                 </div>
               )}
@@ -776,9 +776,9 @@ export default function ArdyAssistantDrawer({
                         <button
                           key={prompt}
                           type="button"
-                          disabled={sending}
+                          disabled={sending || !serviceConfigured}
                           onClick={() => void sendQuestion(prompt)}
-                          className="text-start px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-lime/15 border border-white/[0.11] hover:border-lime/45 text-xs text-cream/90 hover:text-cream transition-colors cursor-pointer disabled:opacity-45"
+                          className="text-start px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-lime/15 border border-white/[0.11] hover:border-lime/45 text-xs text-cream/90 hover:text-cream transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           {prompt}
                         </button>
@@ -885,18 +885,22 @@ export default function ArdyAssistantDrawer({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleTextareaKeyDown}
-                  disabled={sending}
+                  disabled={sending || !serviceConfigured}
                   maxLength={4000}
                   placeholder={
-                    isAr
+                    !serviceConfigured
+                      ? isAr
+                        ? "المساعد الذكي سيتاح قريباً..."
+                        : "ARDY Assistant will be available shortly..."
+                      : isAr
                       ? "اسأل عن الرطوبة، الري، أو حالة الزرع..."
                       : "Ask about moisture, irrigation, or crop status..."
                   }
-                  className="ardy-chat-textarea bg-transparent text-xs text-cream placeholder:text-cream/45 focus:outline-none leading-relaxed"
+                  className="ardy-chat-textarea bg-transparent text-xs text-cream placeholder:text-cream/45 focus:outline-none leading-relaxed disabled:opacity-60"
                 />
                 <button
                   type="submit"
-                  disabled={sending || !input.trim()}
+                  disabled={sending || !serviceConfigured || !input.trim()}
                   aria-label={isAr ? "إرسال السؤال" : "Send message"}
                   className="shrink-0 w-9 h-9 rounded-lg bg-lime hover:bg-cream disabled:opacity-40 disabled:cursor-not-allowed text-pine flex items-center justify-center transition-colors cursor-pointer"
                 >

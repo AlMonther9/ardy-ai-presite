@@ -121,6 +121,7 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
                 <a
                   key={link.href}
                   href={link.href}
+                  data-tour-target={link.href === "#monitor" ? "nav-live-feed" : undefined}
                   className="ardy-nav-link py-1 whitespace-nowrap"
                 >
                   {isAr ? link.ar : link.en}
@@ -174,6 +175,7 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
               {/* Goal 2: Launch Field Console (Primary CTA — Pine on light, flat Lime on dark glass) */}
               <Link
                 href="/app"
+                data-tour-target="nav-launch-console"
                 className={ardyButtonClass({
                   variant: "primary",
                   tone: isStuck ? "dark" : "light",

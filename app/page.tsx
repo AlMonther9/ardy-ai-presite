@@ -12,6 +12,7 @@ import StrategicImpact from "@/components/StrategicImpact";
 import AcademicTeam from "@/components/AcademicTeam";
 import WaitlistStudio from "@/components/WaitlistStudio";
 import Footer from "@/components/Footer";
+import ArdyTourGuide from "@/components/tour/ArdyTourGuide";
 
 export default function Home() {
   const [lang, setLang] = useState<"en" | "ar">("en");
@@ -63,6 +64,9 @@ export default function Home() {
 
       {/* 9. Warm Editorial Footer */}
       <Footer lang={lang} />
+
+      {/* First-Time Visitor Guided Tour (Basics: Live Feed -> Launch Field Console -> Field Insights) */}
+      <ArdyTourGuide route="home" lang={lang} />
     </main>
   );
 }

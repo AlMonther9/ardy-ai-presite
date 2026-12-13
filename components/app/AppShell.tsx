@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Map, Radar, Radio, ArrowLeft, LogOut, User, ChevronDown } from "lucide-react";
+import { Map, Radar, Radio, ArrowLeft, LogOut, User, ChevronDown, Compass } from "lucide-react";
 import { useArdySession } from "@/components/auth/AuthSessionProvider";
 import { ardyButtonClass, ardyTabClass } from "@/components/ui/ArdyUI";
+import ArdyTourGuide from "@/components/tour/ArdyTourGuide";
+import { restartArdyTour } from "@/lib/tour/steps";
 import { SkeletonBar } from "./ArdySkeleton";
 
 interface AppShellProps {
@@ -150,10 +152,12 @@ export default function AppShell({
           >
             {navItems.map((item) => {
               const Icon = item.icon;
+              const isInsightsTab = item.labelEn === "Field Insights";
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-tour-target={isInsightsTab ? "app-nav-insights" : undefined}
                   aria-current={item.active ? "page" : undefined}
                   className={ardyTabClass({
                     active: item.active,
@@ -289,6 +293,23 @@ export default function AppShell({
               </Link>
             )}
 
+            {pathname === "/app" && (
+              <button
+                type="button"
+                onClick={() => restartArdyTour("console-field-insights")}
+                title={isAr ? "عرض الجولة التعريفية" : "Show quick guide"}
+                aria-label={isAr ? "عرض الجولة التعريفية" : "Show quick guide"}
+                className={`hidden md:inline-flex ${ardyButtonClass({
+                  variant: "ghost",
+                  tone: fullBleed ? "dark" : "light",
+                  size: "sm",
+                })}`}
+              >
+                <Compass className="w-3.5 h-3.5 text-teal" />
+                <span>{isAr ? "جولة" : "Guide"}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleLang}
@@ -327,6 +348,8 @@ export default function AppShell({
       >
         {children}
       </main>
+
+      {pathname === "/app" && <ArdyTourGuide route="console" lang={lang} />}
     </div>
   );
 }

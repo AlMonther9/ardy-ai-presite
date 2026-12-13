@@ -1,5 +1,5 @@
 import Link, { type LinkProps } from "next/link";
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, HTMLAttributes, ReactNode } from "react";
 
 export type ArdyButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ArdyTone = "light" | "dark";
@@ -57,7 +57,7 @@ export function ardyButtonClass({
     .join(" ");
 }
 
-export interface ArdyButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ArdyButtonProps extends ComponentPropsWithRef<"button"> {
   variant?: ArdyButtonVariant;
   tone?: ArdyTone;
   size?: ArdyButtonSize;

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Compass } from "lucide-react";
+import { restartArdyTour } from "@/lib/tour/steps";
 import {
   SatelliteRadarBeamLineArt,
   WaterCloudModelLineArt,
@@ -69,7 +71,7 @@ export default function Footer({ lang }: FooterProps) {
             <br />
             Dept. of Electrical Communications & Electronics
             <br />
-            Supervised by Prof. Dr. Mohamed NourElDin Sha'ban
+            Supervised by Prof. Dr. Mohamed NourElDin Sha&apos;ban
             <br />
             Graduation Project Class of 2026
           </p>
@@ -133,6 +135,14 @@ export default function Footer({ lang }: FooterProps) {
           >
             {isAr ? "معايرة المجسات" : "IoT Calibration"}
           </Link>
+          <button
+            type="button"
+            onClick={() => restartArdyTour("home-live-feed")}
+            className="inline-flex items-center gap-1 font-semibold text-pine/75 hover:text-teal transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Compass className="w-3.5 h-3.5 text-teal" />
+            <span>{isAr ? "جولة سريعة" : "Quick Tour"}</span>
+          </button>
         </nav>
 
         {/* Right: Copyright & Studio Credit */}

@@ -104,9 +104,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           code: "CHAT_NOT_CONFIGURED",
-          error: "ARDY AI service URL is not configured on the server yet.",
+          error:
+            "ARDY Assistant is temporarily offline while our AI engine finishes cloud deployment.",
           errorAr:
-            "خدمة المساعد الذكي غير مرتبطة بالخادم حالياً. أضف ML_SERVICE_URL أو CHAT_SERVICE_URL.",
+            "مساعد أرضي غير متاح مؤقتاً حالياً أثناء تجهيز خدمة الذكاء الاصطناعي السحابية.",
         },
         { status: 503 }
       );
@@ -318,12 +319,12 @@ export async function POST(req: NextRequest) {
         upstreamErr.detail.toLowerCase().includes("groq");
       return NextResponse.json(
         {
-          code: isMissingGroq ? "GROQ_KEY_MISSING" : "CHAT_UPSTREAM_ERROR",
+          code: isMissingGroq ? "AI_MODEL_UNAVAILABLE" : "CHAT_UPSTREAM_ERROR",
           error: isMissingGroq
-            ? "GROQ_API_KEY is not configured on the ML/AI service."
+            ? "ARDY Assistant is temporarily unavailable. Please try again shortly."
             : "ARDY AI could not process your question right now.",
           errorAr: isMissingGroq
-            ? "مفتاح GROQ_API_KEY غير مُضاف بعد في إعدادات خدمة الذكاء الاصطناعي."
+            ? "مساعد أرضي غير متاح مؤقتاً في الوقت الحالي، يرجى المحاولة لاحقاً."
             : "تعذّر معالجة سؤالك حالياً، يرجى المحاولة مرة أخرى بعد لحظات.",
         },
         {

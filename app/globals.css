@@ -865,3 +865,95 @@ dialog.ardy-confirm-dialog[open]::backdrop {
     animation: none !important;
   }
 }
+
+/* ARDY First-Time Onboarding Tour Popover (modern-web-guidance: persistent-app-tours + animate-to-from-top-layer) */
+[data-tour-active="true"] {
+  outline: 2px solid #c3db5f;
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.ardy-tour-popover {
+  position: fixed;
+  inset: auto 1rem 1.25rem auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: min(368px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  overflow: visible;
+  z-index: 70;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+[dir="rtl"] .ardy-tour-popover,
+.ardy-tour-popover[dir="rtl"] {
+  inset: auto auto 1.25rem 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ardy-tour-popover {
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.ardy-tour-popover:is(:popover-open, .\:popover-open),
+.ardy-tour-popover[data-fallback-open="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ardy-tour-popover:is(:popover-open, .\:popover-open),
+  .ardy-tour-popover[data-fallback-open="true"] {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  .ardy-tour-popover:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ardy-tour-popover:is(:popover-open, .\:popover-open) {
+      transform: translateY(6px) scale(0.98);
+    }
+  }
+}
+
+@position-try --ardy-tour-align-end {
+  position-area: block-end span-inline-start;
+}
+
+@position-try --ardy-tour-align-start {
+  position-area: block-end span-inline-end;
+}
+
+@supports (position-area: block-end) {
+  .ardy-tour-popover[data-anchored="true"] {
+    inset: auto;
+    margin: 0;
+    margin-block-start: 12px;
+    position-anchor: --ardy-tour-target;
+    position-area: block-end center;
+    position-try-fallbacks: --ardy-tour-align-end, --ardy-tour-align-start, flip-block;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .ardy-tour-popover:not(.\:popover-open):not([data-fallback-open="true"]) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ardy-tour-popover {
+    transition-duration: 0.08s;
+    transform: none !important;
+  }
+}
