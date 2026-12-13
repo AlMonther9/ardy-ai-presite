@@ -5,6 +5,11 @@ import type { Polygon } from "geojson";
 import { X, MapPin } from "lucide-react";
 import type { CropType, SoilType } from "@/types/telemetry";
 import { calculatePolygonMetrics, inferRegionLabel, inferSoilTypeFromCoords } from "@/lib/geo";
+import {
+  EGYPT_CROP_CATALOG,
+  EGYPT_SOIL_OPTIONS,
+  formatEgyptianAreaSqm,
+} from "@/lib/egypt-agronomy";
 import { ArdyButton } from "@/components/ui/ArdyUI";
 
 interface SaveFieldDialogProps {
@@ -105,10 +110,9 @@ function SaveFieldForm({
             <MapPin className="w-3.5 h-3.5" />
             {metrics.centroid[1].toFixed(4)}°N, {metrics.centroid[0].toFixed(4)}°E
           </span>
-          <span>
-            <strong className="text-pine">{metrics.areaHectares}</strong> ha ·{" "}
-            <strong className="text-pine">{metrics.areaFeddans}</strong> feddans
-          </span>
+          <strong className="text-pine">
+            {formatEgyptianAreaSqm(metrics.areaSqMeters, lang, "full")}
+          </strong>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -164,9 +168,11 @@ function SaveFieldForm({
               onChange={(e) => setSoilType(e.target.value as SoilType)}
               className="w-full h-10 rounded-lg bg-white border border-pine/15 px-3 text-sm text-pine focus:outline-none focus:border-teal"
             >
-              <option value="toshka_sand">Toshka Arid Sand</option>
-              <option value="qena_loam">Qena Nile Loam</option>
-              <option value="delta_clay">Delta Coastal Clay</option>
+              {EGYPT_SOIL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isAr ? opt.labelAr : opt.labelEn}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -179,11 +185,11 @@ function SaveFieldForm({
               onChange={(e) => setCropType(e.target.value as CropType)}
               className="w-full h-10 rounded-lg bg-white border border-pine/15 px-3 text-sm text-pine focus:outline-none focus:border-teal"
             >
-              <option value="Unclassified">Unclassified</option>
-              <option value="Wheat">Wheat</option>
-              <option value="Corn">Corn / Maize</option>
-              <option value="Rice">Rice</option>
-              <option value="Sugarcane">Sugarcane</option>
+              {EGYPT_CROP_CATALOG.map((crop) => (
+                <option key={crop.value} value={crop.value}>
+                  {isAr ? crop.labelAr : crop.labelEn}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -205,7 +211,7 @@ function SaveFieldForm({
               <span className="text-[11px] text-pine/65 block">
                 {isAr
                   ? "يظهر في الوضع التجريبي ولا يُحسب ضمن حقولك الخاصة."
-                  : "Visible to visitors in Demo Mode and excluded from your personal hectare count."}
+                  : "Visible to visitors in Demo Mode and excluded from your personal area total."}
               </span>
             </div>
           </label>

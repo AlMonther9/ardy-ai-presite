@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Plus, Minus, Crosshair, Layers } from "lucide-react";
+import { Plus, Minus, Crosshair, Layers, LocateFixed } from "lucide-react";
 import type {
   FieldRecord,
   FieldTelemetryResponse,
@@ -11,6 +11,15 @@ import type {
   RasterRenderMode,
 } from "@/types/telemetry";
 import { calculatePolygonMetrics } from "@/lib/geo";
+import {
+  formatEgyptianAreaSqm,
+  getCropLabel,
+  getExactPolygonAreaSqm,
+} from "@/lib/egypt-agronomy";
+import {
+  buildUserLocationGeoJson,
+  getGeolocationErrorMessage,
+} from "@/lib/map-geolocation";
 
 interface FieldInsightsMapProps {
   fields: FieldRecord[];
@@ -43,6 +52,13 @@ export default function FieldInsightsMap({
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const [mapReady, setMapReady] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [userLocation, setUserLocation] = useState<{
+    lng: number;
+    lat: number;
+    accuracy: number;
+  } | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
 
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -200,6 +216,48 @@ export default function FieldInsightsMap({
         },
       });
 
+      // User current-location source & crisp flat ARDY indicator layers (zero pulsing)
+      map.addSource("insights-user-location", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
+      map.addLayer({
+        id: "insights-user-location-accuracy",
+        type: "fill",
+        source: "insights-user-location",
+        filter: ["==", ["get", "kind"], "accuracy"],
+        paint: {
+          "fill-color": "#3c756f",
+          "fill-opacity": 0.2,
+        },
+      });
+
+      map.addLayer({
+        id: "insights-user-location-accuracy-outline",
+        type: "line",
+        source: "insights-user-location",
+        filter: ["==", ["get", "kind"], "accuracy"],
+        paint: {
+          "line-color": "#c3db5f",
+          "line-width": 1.5,
+          "line-opacity": 0.78,
+        },
+      });
+
+      map.addLayer({
+        id: "insights-user-location-dot",
+        type: "circle",
+        source: "insights-user-location",
+        filter: ["==", ["get", "kind"], "point"],
+        paint: {
+          "circle-radius": 7,
+          "circle-color": "#c3db5f",
+          "circle-stroke-color": "#00292d",
+          "circle-stroke-width": 3,
+        },
+      });
+
       map.on("click", "insights-fields-fill", (e) => {
         const hitId = e.features?.[0]?.properties?.id;
         if (!hitId) return;
@@ -313,7 +371,11 @@ export default function FieldInsightsMap({
         <span style="
           margin-top:2px;color:rgba(249,244,238,0.88);font-size:10px;
           font-family:monospace;text-shadow:0 1px 6px rgba(0,0,0,0.95);
-        ">${f.cropType === "Unclassified" ? "Pending ML" : f.cropType} • ${f.areaHectares} ha</span>
+        ">${getCropLabel(f.cropType, lang)} • ${formatEgyptianAreaSqm(
+          getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+          lang,
+          "compact"
+        )}</span>
       `;
       el.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -328,7 +390,7 @@ export default function FieldInsightsMap({
         .setLngLat(f.centroid)
         .addTo(map);
     });
-  }, [fields, selectedField, mapReady, isAr]);
+  }, [fields, selectedField, mapReady, isAr, lang]);
 
   // 4. Smoothly fit bounds onto the active field centered in the open window between floating glass cards
   useEffect(() => {
@@ -393,6 +455,48 @@ export default function FieldInsightsMap({
     }
   }, [activeGeeTileUrl, activeLayer, rasterMode, layerOpacity, mapReady, selectedField]);
 
+  // Sync user GPS marker + accuracy halo onto MapLibre
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !userLocation) return;
+    const src = map.getSource("insights-user-location") as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(
+        buildUserLocationGeoJson(userLocation.lng, userLocation.lat, userLocation.accuracy)
+      );
+    }
+  }, [userLocation, mapReady]);
+
+  useEffect(() => {
+    if (!locationNotice) return;
+    const t = window.setTimeout(() => setLocationNotice(null), 5500);
+    return () => window.clearTimeout(t);
+  }, [locationNotice]);
+
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationNotice(getGeolocationErrorMessage(null, lang));
+      return;
+    }
+    setLocating(true);
+    setLocationNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lng = pos.coords.longitude;
+        const lat = pos.coords.latitude;
+        const accuracy = pos.coords.accuracy;
+        setUserLocation({ lng, lat, accuracy });
+        setLocating(false);
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 15.5, duration: 1100 });
+      },
+      (err) => {
+        setLocating(false);
+        setLocationNotice(getGeolocationErrorMessage(err, lang));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
+
   const handleRecenter = () => {
     if (!mapRef.current || !selectedField) return;
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
@@ -416,8 +520,42 @@ export default function FieldInsightsMap({
     <div className="relative w-full h-full bg-[#0a0f0e]">
       <div ref={containerRef} className="w-full h-full" />
 
+      {/* Geolocation Error / Status Notice */}
+      {locationNotice && (
+        <div
+          role="status"
+          className="absolute bottom-16 left-4 z-20 max-w-xs rounded-xl ardy-glass-floating border-lime/40 px-3.5 py-2 text-xs text-cream flex items-center gap-2"
+        >
+          <LocateFixed className="w-3.5 h-3.5 text-lime shrink-0" />
+          <span>{locationNotice}</span>
+        </div>
+      )}
+
       {/* Bottom-Left Compact Frosted Glass Map Controls */}
       <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={locating}
+          title={isAr ? "تحديد موقعي الحالي" : "Show my current location"}
+          aria-label={isAr ? "تحديد موقعي الحالي" : "Show my current location"}
+          className={`h-9 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+            userLocation
+              ? "bg-lime text-pine font-semibold"
+              : "ardy-glass-pill text-cream hover:text-lime hover:border-lime/55"
+          }`}
+        >
+          <LocateFixed className="w-4 h-4" />
+          <span className="hidden sm:inline">
+            {locating
+              ? isAr
+                ? "جاري التحديد..."
+                : "Locating..."
+              : isAr
+              ? "موقعي"
+              : "My location"}
+          </span>
+        </button>
         <button
           type="button"
           onClick={handleRecenter}

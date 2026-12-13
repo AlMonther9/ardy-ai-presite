@@ -2,6 +2,7 @@ import { NextResponse, connection } from "next/server";
 import type { UpdateFieldRequest } from "@/types/telemetry";
 import { getServerSession } from "@/lib/auth/server";
 import { calculatePolygonMetrics } from "@/lib/geo";
+import { hectaresToFeddans } from "@/lib/egypt-agronomy";
 import { deleteField, getFieldById, updateField } from "@/lib/repository";
 
 export async function GET(
@@ -58,10 +59,12 @@ export async function PATCH(
       }
       const metrics = calculatePolygonMetrics(body.polygon);
       if (metrics.areaHectares > session.entitlements.maxAreaHectares) {
+        const limitFed = Math.round(hectaresToFeddans(session.entitlements.maxAreaHectares));
         return NextResponse.json(
           {
             code: "QUOTA_MAX_AREA",
-            error: `Polygon area exceeds your plan limit (${session.entitlements.maxAreaHectares.toLocaleString()} ha).`,
+            error: `Polygon area exceeds your plan limit (${limitFed.toLocaleString()} feddans).`,
+            errorAr: `مساحة الحقل تتجاوز الحد المسموح (${limitFed.toLocaleString()} فدان).`,
           },
           { status: 403 }
         );

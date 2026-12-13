@@ -27,6 +27,7 @@ import {
   Radio,
   SlidersHorizontal,
   ArrowUpRight,
+  Pencil,
 } from "lucide-react";
 import { useArdySession } from "@/components/auth/AuthSessionProvider";
 import type {
@@ -35,12 +36,21 @@ import type {
   IotReadingRecord,
   MapLayerId,
   RasterRenderMode,
+  UpdateFieldRequest,
 } from "@/types/telemetry";
+import {
+  formatEgyptianAreaSqm,
+  getCropColor,
+  getCropLabel,
+  getExactPolygonAreaSqm,
+  normalizeCropKey,
+} from "@/lib/egypt-agronomy";
 import AppShell from "./AppShell";
 import { ardyButtonClass, ardySegmentClass } from "@/components/ui/ArdyUI";
 import { SegmentedGradientBar, SegmentedShareBar } from "./SegmentedMeter";
 import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
 import ArdyToastNotice from "./ArdyToastNotice";
+import EditFieldDialog from "./EditFieldDialog";
 import {
   FieldInspectorSkeleton,
   FieldListSkeleton,
@@ -54,14 +64,6 @@ const FieldInsightsMap = dynamic(() => import("./FieldInsightsMap"), {
     <MapCanvasSkeleton label="Preparing Copernicus Satellite Intelligence Map..." />
   ),
 });
-
-const CROP_COLORS: Record<string, string> = {
-  Wheat: "#e2b254",
-  Corn: "#c3db5f",
-  Rice: "#4da6ff",
-  Sugarcane: "#3c756f",
-  Unclassified: "#c2d6c8",
-};
 
 export default function FieldTwinClient() {
   const params = useParams<{ id?: string }>();
@@ -79,6 +81,7 @@ export default function FieldTwinClient() {
   const [iotReadings, setIotReadings] = useState<IotReadingRecord[]>([]);
   const [demoSectionOpen, setDemoSectionOpen] = useState<boolean>(true);
   const [signInPrompt, setSignInPrompt] = useState<{ text: string; key: number } | null>(null);
+  const [editingField, setEditingField] = useState<FieldRecord | null>(null);
 
   const notifySignInRequired = useCallback((text: string) => {
     setSignInPrompt((prev) => ({ text, key: (prev?.key ?? 0) + 1 }));
@@ -194,34 +197,63 @@ export default function FieldTwinClient() {
     void fetchAnalysis(field, false);
   };
 
+  const handleUpdateField = async (fieldId: string, patch: UpdateFieldRequest) => {
+    const res = await fetch(`/api/fields/${fieldId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const data = (await res.json()) as {
+      field?: FieldRecord;
+      error?: string;
+      errorAr?: string;
+    };
+    if (!res.ok || !data.field) {
+      throw new Error((isAr ? data.errorAr : data.error) || data.error || "Failed to update field");
+    }
+    const updated = data.field;
+    const prev = fields.find((f) => f.id === fieldId);
+    setFields((list) => list.map((f) => (f.id === updated.id ? updated : f)));
+    setEditingField(null);
+    if (selectedField?.id === updated.id) {
+      setSelectedField(updated);
+      if (prev && (prev.soilType !== updated.soilType || prev.cropType !== updated.cropType)) {
+        void fetchAnalysis(updated, false);
+      }
+    }
+  };
+
   const myFields = useMemo(() => fields.filter((f) => !f.isPreset), [fields]);
   const demoFields = useMemo(() => fields.filter((f) => f.isPreset), [fields]);
 
-  // Aggregate ONLY the user's private fields once they own fields (excluding Demo Pilot Fields from personal ha total).
+  // Aggregate ONLY the user's private fields once they own fields (excluding Demo Pilot Fields from personal total).
   // In Public Demo Mode (or before the user draws their first parcel), summarize the curated Demo Pilot Fields.
   const portfolioStats = useMemo(() => {
     const usingPersonal = session.isAuthenticated && myFields.length > 0;
     const scopeFields = usingPersonal ? myFields : demoFields;
-    const totalHa = scopeFields.reduce((acc, f) => acc + f.areaHectares, 0);
-    const totalFed = scopeFields.reduce((acc, f) => acc + f.areaFeddans, 0);
+    const totalSqm = scopeFields.reduce(
+      (acc, f) => acc + getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+      0
+    );
     const cropMap = new Map<string, number>();
     for (const f of scopeFields) {
-      cropMap.set(f.cropType, (cropMap.get(f.cropType) ?? 0) + f.areaHectares);
+      const cropKey = normalizeCropKey(f.cropType);
+      const fieldSqm = getExactPolygonAreaSqm(f.polygon, f.areaFeddans);
+      cropMap.set(cropKey, (cropMap.get(cropKey) ?? 0) + fieldSqm);
     }
     const crops = Array.from(cropMap.entries())
-      .map(([crop, hectares]) => ({
+      .map(([crop, sqm]) => ({
         crop,
-        hectares: Number(hectares.toFixed(1)),
-        ratio: totalHa > 0 ? hectares / totalHa : 0,
-        color: CROP_COLORS[crop] ?? "#c2d6c8",
+        sqm,
+        ratio: totalSqm > 0 ? sqm / totalSqm : 0,
+        color: getCropColor(crop),
       }))
-      .sort((a, b) => b.hectares - a.hectares);
+      .sort((a, b) => b.sqm - a.sqm);
 
     return {
       usingPersonal,
       count: scopeFields.length,
-      totalHa: Number(totalHa.toFixed(1)),
-      totalFed: Number(totalFed.toFixed(1)),
+      totalSqm,
       crops,
     };
   }, [session.isAuthenticated, myFields, demoFields]);
@@ -556,26 +588,62 @@ export default function FieldTwinClient() {
                     </h2>
                   </div>
                   <p className="text-[11px] text-cream/70 mt-0.5">
-                    {selectedField.areaHectares} {isAr ? "هكتار" : "ha"} ({selectedField.areaFeddans}{" "}
-                    {isAr ? "فدان" : "feddans"}) •{" "}
+                    {formatEgyptianAreaSqm(
+                      getExactPolygonAreaSqm(selectedField.polygon, selectedField.areaFeddans),
+                      lang,
+                      "full"
+                    )}{" "}
+                    •{" "}
                     {telemetry?.agronomy.cropClassificationSource === "pending_ml" ||
                     selectedField.cropType === "Unclassified" ? (
                       <span className="text-amber-200/90">
                         {isAr ? "لم يُحدد المحصول بعد" : "Crop not set yet"}
                       </span>
                     ) : (
-                      telemetry?.agronomy.predictedCrop ?? selectedField.cropType
+                      getCropLabel(
+                        telemetry?.agronomy.predictedCrop ?? selectedField.cropType,
+                        lang
+                      )
                     )}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setInspectorOpen(false)}
-                  aria-label="Close inspector card"
-                  className="p-1 rounded-lg text-cream/60 hover:text-cream hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedField.canEdit) {
+                        setEditingField(selectedField);
+                        return;
+                      }
+                      if (!session.isAuthenticated) {
+                        notifySignInRequired(
+                          isAr
+                            ? "سجّل الدخول لتعديل بيانات حقولك الخاصة أو إضافة حقول جديدة."
+                            : "Sign in to edit your own fields or create new parcels."
+                        );
+                        return;
+                      }
+                      notifySignInRequired(
+                        isAr
+                          ? "الحقول التجريبية العامة للعرض فقط — يمكنك تعديل حقولك الخاصة من هنا أو من لوحة الحقول."
+                          : "Shared demo fields are read-only — select one of your own fields to edit its details."
+                      );
+                    }}
+                    title={isAr ? "تعديل بيانات الحقل" : "Edit field info"}
+                    aria-label={isAr ? "تعديل بيانات الحقل" : "Edit field info"}
+                    className="p-1.5 rounded-lg text-cream/70 hover:text-lime hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInspectorOpen(false)}
+                    aria-label="Close inspector card"
+                    className="p-1 rounded-lg text-cream/60 hover:text-cream hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {analysisError ? (
@@ -980,11 +1048,11 @@ export default function FieldTwinClient() {
               </span>
             </div>
             <div className="text-right">
-              <div className="text-lg font-bold text-lime leading-none font-mono">
-                {portfolioStats.totalHa} {isAr ? "هـ" : "ha"}
+              <div className="text-base sm:text-lg font-bold text-lime leading-none font-mono">
+                {formatEgyptianAreaSqm(portfolioStats.totalSqm, lang, "compact")}
               </div>
-              <span className="text-[10.5px] text-cream/65">
-                {portfolioStats.totalFed} {isAr ? "فدان" : "feddans"}
+              <span className="text-[10.5px] text-cream/65 block mt-1">
+                {isAr ? "إجمالي المساحة المرصودة" : "Total monitored area"}
               </span>
             </div>
           </div>
@@ -1010,13 +1078,13 @@ export default function FieldTwinClient() {
             )}
           </div>
 
-          {/* Top-Layer Accessible Sign-In Notice when Guest Triggers Live Refresh */}
+          {/* Top-Layer Accessible Notice when Guest or Read-Only Demo Action Triggered */}
           <ArdyToastNotice
-            message={!session.isAuthenticated ? (signInPrompt?.text ?? null) : null}
+            message={signInPrompt?.text ?? null}
             noticeKey={signInPrompt?.key ?? 0}
-            actionHref={getSignInHref("sign-in")}
+            actionHref={!session.isAuthenticated ? getSignInHref("sign-in") : undefined}
             actionLabel={isAr ? "تسجيل الدخول" : "Sign in"}
-            secondaryHref={getSignInHref("sign-up")}
+            secondaryHref={!session.isAuthenticated ? getSignInHref("sign-up") : undefined}
             secondaryLabel={isAr ? "إنشاء حساب" : "Sign up"}
             onDismiss={() => setSignInPrompt(null)}
             lang={lang}
@@ -1082,12 +1150,12 @@ export default function FieldTwinClient() {
                               isActive ? "text-lime" : "text-cream/65"
                             }`}
                           >
-                            {f.cropType === "Unclassified"
-                              ? isAr
-                                ? "غير محدد"
-                                : "Unassigned"
-                              : f.cropType}{" "}
-                            · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                            {getCropLabel(f.cropType, lang)} ·{" "}
+                            {formatEgyptianAreaSqm(
+                              getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+                              lang,
+                              "compact"
+                            )}
                           </span>
                         </button>
                       );
@@ -1146,12 +1214,12 @@ export default function FieldTwinClient() {
                                     isActive ? "text-lime" : "text-cream/60"
                                   }`}
                                 >
-                                  {f.cropType === "Unclassified"
-                                    ? isAr
-                                      ? "غير محدد"
-                                      : "Unassigned"
-                                    : f.cropType}{" "}
-                                  · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                                  {getCropLabel(f.cropType, lang)} ·{" "}
+                                  {formatEgyptianAreaSqm(
+                                    getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+                                    lang,
+                                    "compact"
+                                  )}
                                 </span>
                               </button>
                             );
@@ -1187,12 +1255,12 @@ export default function FieldTwinClient() {
                                 isActive ? "text-lime" : "text-cream/65"
                               }`}
                             >
-                              {f.cropType === "Unclassified"
-                                ? isAr
-                                  ? "غير محدد"
-                                  : "Unassigned"
-                                : f.cropType}{" "}
-                              · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                              {getCropLabel(f.cropType, lang)} ·{" "}
+                              {formatEgyptianAreaSqm(
+                                getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+                                lang,
+                                "compact"
+                              )}
                             </span>
                           </button>
                         );
@@ -1255,14 +1323,10 @@ export default function FieldTwinClient() {
                         className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: item.color }}
                       />
-                      {item.crop === "Unclassified"
-                        ? isAr
-                          ? "حقول غير مصنّفة بعد"
-                          : "Unassigned Fields"
-                        : item.crop}
+                      {getCropLabel(item.crop, lang)}
                     </span>
                     <span className="text-cream/75">
-                      {item.hectares} {isAr ? "هـ" : "ha"} ({Math.round(item.ratio * 100)}%)
+                      {formatEgyptianAreaSqm(item.sqm, lang, "compact")} ({Math.round(item.ratio * 100)}%)
                     </span>
                   </div>
                   <SegmentedShareBar ratio={item.ratio} color={item.color} />
@@ -1360,6 +1424,15 @@ export default function FieldTwinClient() {
         iotReadings={fieldIotLogs}
         lang={lang}
         triggerClassName="fixed bottom-4 right-4 sm:right-24 lg:right-[518px] xl:right-[538px] z-30"
+      />
+
+      {/* Edit Field Settings Modal directly from Field Insights */}
+      <EditFieldDialog
+        field={editingField}
+        onCancel={() => setEditingField(null)}
+        onSave={handleUpdateField}
+        lang={lang}
+        isSuperAdmin={session.isSuperAdmin}
       />
     </AppShell>
   );

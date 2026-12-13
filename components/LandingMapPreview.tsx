@@ -11,6 +11,11 @@ import type {
   RasterRenderMode,
 } from "@/types/telemetry";
 import { calculatePolygonMetrics } from "@/lib/geo";
+import {
+  formatEgyptianAreaSqm,
+  getCropLabel,
+  getExactPolygonAreaSqm,
+} from "@/lib/egypt-agronomy";
 
 interface LandingMapPreviewProps {
   field: FieldRecord | null;
@@ -186,7 +191,11 @@ export default function LandingMapPreview({
       <span style="
         margin-top:2px;color:rgba(249,244,238,0.9);font-size:10px;
         font-family:monospace;text-shadow:0 1px 6px rgba(0,0,0,0.95);
-      ">${field.cropType} • ${field.areaHectares} ha</span>
+      ">${getCropLabel(field.cropType, lang)} • ${formatEgyptianAreaSqm(
+        getExactPolygonAreaSqm(field.polygon, field.areaFeddans),
+        lang,
+        "compact"
+      )}</span>
     `;
     markerRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
       .setLngLat(field.centroid)
@@ -204,7 +213,7 @@ export default function LandingMapPreview({
         maxZoom: 15.1,
       }
     );
-  }, [field, mapReady, isAr]);
+  }, [field, mapReady, isAr, lang]);
 
   // Sync live GEE tile layer (Smooth or Raw 10m)
   useEffect(() => {

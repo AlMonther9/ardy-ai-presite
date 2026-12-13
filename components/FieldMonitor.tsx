@@ -23,6 +23,11 @@ import type {
 import { RootSystemLineArt } from "./LineArt";
 import { SkeletonBar } from "./app/ArdySkeleton";
 import { ArdyButtonLink, ardyButtonClass, ardySegmentClass } from "@/components/ui/ArdyUI";
+import {
+  formatEgyptianAreaSqm,
+  getCropLabel,
+  getExactPolygonAreaSqm,
+} from "@/lib/egypt-agronomy";
 
 const LandingMapPreview = dynamic(() => import("./LandingMapPreview"), {
   ssr: false,
@@ -371,10 +376,16 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
                   </div>
                   <div className="text-[10px] font-mono text-cream/65">
                     {selectedField
-                      ? `${selectedField.areaHectares} ha (${selectedField.areaFeddans} fed) • ${
+                      ? `${formatEgyptianAreaSqm(
+                          getExactPolygonAreaSqm(selectedField.polygon, selectedField.areaFeddans),
+                          lang,
+                          "full"
+                        )} • ${
                           telemetry?.agronomy.cropClassificationSource === "pending_ml"
-                            ? "Pending ML"
-                            : selectedField.cropType
+                            ? isAr
+                              ? "بانتظار التصنيف"
+                              : "Pending ML"
+                            : getCropLabel(selectedField.cropType, lang)
                         }`
                       : "WGS 84 Geographic Parcel"}
                   </div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut, ArrowRight } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { ArdyButton, ArdyButtonLink } from "@/components/ui/ArdyUI";
+import { hectaresToFeddans } from "@/lib/egypt-agronomy";
 import { useArdySession } from "./AuthSessionProvider";
 import type { ArdyServerSession } from "@/lib/auth/server";
 
@@ -101,8 +102,10 @@ export default function AccountClient({
                 {isAr ? "المساحة القصوى" : "Field size limit"}
               </span>
               <div className="text-xl font-semibold font-mono text-pine">
-                {ent.maxAreaHectares.toLocaleString()}{" "}
-                <span className="text-xs font-normal text-pine/55">ha</span>
+                {Math.round(hectaresToFeddans(ent.maxAreaHectares)).toLocaleString()}{" "}
+                <span className="text-xs font-normal text-pine/55">
+                  {isAr ? "فدان" : "feddans"}
+                </span>
               </div>
               <p className="text-[11px] text-pine/55">
                 {isAr ? "لكل حقل مرسوم" : "Per drawn parcel"}

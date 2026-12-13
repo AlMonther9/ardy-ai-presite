@@ -2,7 +2,24 @@ import type { Polygon } from "geojson";
 
 export type SoilType = "toshka_sand" | "qena_loam" | "delta_clay";
 
-export type CropType = "Wheat" | "Corn" | "Rice" | "Sugarcane" | "Unclassified";
+export type CropType =
+  | "Wheat"
+  | "Corn"
+  | "Rice"
+  | "Sugarcane"
+  | "Berseem"
+  | "Tomato"
+  | "Cotton"
+  | "Potato"
+  | "Onion"
+  | "BroadBean"
+  | "SugarBeet"
+  | "Citrus"
+  | "Mango"
+  | "Dates"
+  | "Grape"
+  | "Olive"
+  | "Unclassified";
 
 export type CropClassificationSource = "user_declared" | "ml_service" | "pending_ml";
 

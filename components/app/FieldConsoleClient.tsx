@@ -28,6 +28,11 @@ import type {
 } from "@/types/telemetry";
 import { useArdySession } from "@/components/auth/AuthSessionProvider";
 import { ArdyButton, ardySegmentClass } from "@/components/ui/ArdyUI";
+import {
+  formatEgyptianAreaSqm,
+  getCropLabel,
+  getExactPolygonAreaSqm,
+} from "@/lib/egypt-agronomy";
 import AppShell from "./AppShell";
 import TelemetryDrawer from "./TelemetryDrawer";
 import SaveFieldDialog from "./SaveFieldDialog";
@@ -85,10 +90,11 @@ export default function FieldConsoleClient() {
   const myFields = useMemo(() => fields.filter((f) => !f.isPreset), [fields]);
   const demoFields = useMemo(() => fields.filter((f) => f.isPreset), [fields]);
 
-  const personalAreaSummary = useMemo(() => {
-    const ha = myFields.reduce((acc, f) => acc + f.areaHectares, 0);
-    const fed = myFields.reduce((acc, f) => acc + f.areaFeddans, 0);
-    return { ha: Number(ha.toFixed(1)), fed: Number(fed.toFixed(1)) };
+  const personalAreaSqm = useMemo(() => {
+    return myFields.reduce(
+      (acc, f) => acc + getExactPolygonAreaSqm(f.polygon, f.areaFeddans),
+      0
+    );
   }, [myFields]);
 
   const analyzeField = useCallback(
@@ -406,15 +412,18 @@ export default function FieldConsoleClient() {
         </div>
 
         <div
-          className={`mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] font-mono ${
+          className={`mt-2.5 pt-2 border-t flex items-center justify-between gap-2 text-[11px] font-mono ${
             isActive ? "border-white/15 text-lime font-medium" : "border-sage/60 text-teal"
           }`}
         >
-          <span>
-            {field.cropType === "Unclassified" ? "Unassigned" : field.cropType} ·{" "}
-            {field.areaHectares} ha
+          <span className="truncate">{getCropLabel(field.cropType, lang)}</span>
+          <span className="shrink-0">
+            {formatEgyptianAreaSqm(
+              getExactPolygonAreaSqm(field.polygon, field.areaFeddans),
+              lang,
+              "compact"
+            )}
           </span>
-          <span>{field.areaFeddans} fed</span>
         </div>
       </div>
     );
@@ -473,7 +482,7 @@ export default function FieldConsoleClient() {
                     </span>
                     {myFields.length > 0 && (
                       <span className="text-teal font-medium">
-                        {personalAreaSummary.ha} ha ({personalAreaSummary.fed} fed)
+                        {formatEgyptianAreaSqm(personalAreaSqm, lang, "compact")}
                       </span>
                     )}
                   </div>
@@ -580,8 +589,14 @@ export default function FieldConsoleClient() {
                   {selectedField?.region ?? "Egypt Agricultural Basin"}
                 </span>
                 {selectedField && (
-                  <span className="text-pine/55 font-mono text-[11px]">
-                    · {selectedField.areaHectares} ha ({selectedField.areaFeddans} feddans)
+                  <span className="text-pine/65 font-mono text-[11px]">
+                    ·{" "}
+                    {formatEgyptianAreaSqm(
+                      getExactPolygonAreaSqm(selectedField.polygon, selectedField.areaFeddans),
+                      lang,
+                      "full"
+                    )}{" "}
+                    · {getCropLabel(selectedField.cropType, lang)}
                   </span>
                 )}
               </div>
@@ -608,6 +623,37 @@ export default function FieldConsoleClient() {
                   </button>
                 ))}
               </div>
+
+              {selectedField && (
+                <ArdyButton
+                  type="button"
+                  variant="secondary"
+                  tone="light"
+                  size="sm"
+                  onClick={() => {
+                    if (selectedField.canEdit) {
+                      setEditingField(selectedField);
+                      return;
+                    }
+                    if (!session.isAuthenticated) {
+                      notifySignInRequired(
+                        isAr
+                          ? "سجّل الدخول لتعديل بيانات حقولك الخاصة أو حفظ حقول جديدة."
+                          : "Sign in to edit your own fields or create new ones."
+                      );
+                      return;
+                    }
+                    notifySignInRequired(
+                      isAr
+                        ? "الحقول التجريبية العامة للعرض فقط — يمكنك تعديل حقولك الخاصة أو رسم حقل جديد."
+                        : "Shared demo fields are read-only — draw or select one of your own fields to edit its details."
+                    );
+                  }}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{isAr ? "تعديل الحقل" : "Edit field"}</span>
+                </ArdyButton>
+              )}
 
               <ArdyButton
                 type="button"
@@ -636,13 +682,13 @@ export default function FieldConsoleClient() {
             </div>
           </div>
 
-          {/* Top-Layer Warm Alabaster Notification when Guest Clicks an Auth-Required Action */}
+          {/* Top-Layer Accessible Notice when Guest or Read-Only Demo Action Triggered */}
           <ArdyToastNotice
-            message={!session.isAuthenticated ? (signInNotice?.text ?? null) : null}
+            message={signInNotice?.text ?? null}
             noticeKey={signInNotice?.key ?? 0}
-            actionHref={getSignInHref("sign-in")}
+            actionHref={!session.isAuthenticated ? getSignInHref("sign-in") : undefined}
             actionLabel={isAr ? "تسجيل الدخول" : "Sign in"}
-            secondaryHref={getSignInHref("sign-up")}
+            secondaryHref={!session.isAuthenticated ? getSignInHref("sign-up") : undefined}
             secondaryLabel={isAr ? "إنشاء حساب" : "Sign up"}
             onDismiss={() => setSignInNotice(null)}
             lang={lang}

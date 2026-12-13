@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import type { CropType, FieldRecord, SoilType, UpdateFieldRequest } from "@/types/telemetry";
+import {
+  EGYPT_CROP_CATALOG,
+  EGYPT_SOIL_OPTIONS,
+  formatEgyptianAreaSqm,
+  getExactPolygonAreaSqm,
+  normalizeCropKey,
+} from "@/lib/egypt-agronomy";
 import { ArdyButton } from "@/components/ui/ArdyUI";
 
 interface EditFieldDialogProps {
@@ -33,11 +40,12 @@ function EditFieldForm({
   const [nameAr, setNameAr] = useState(field.nameAr);
   const [region, setRegion] = useState(field.region);
   const [soilType, setSoilType] = useState<SoilType>(field.soilType);
-  const [cropType, setCropType] = useState<CropType>(field.cropType);
+  const [cropType, setCropType] = useState<CropType>(normalizeCropKey(field.cropType));
   const [isPreset, setIsPreset] = useState(field.isPreset);
   const [demoSortOrder, setDemoSortOrder] = useState(field.demoSortOrder ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const exactSqm = getExactPolygonAreaSqm(field.polygon, field.areaFeddans);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +99,16 @@ function EditFieldForm({
       </div>
 
       <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+        <div className="rounded-lg bg-cream border border-sage/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-pine/80">
+          <span className="inline-flex items-center gap-1.5 text-teal">
+            <MapPin className="w-3.5 h-3.5" />
+            {field.centroid[1].toFixed(4)}°N, {field.centroid[0].toFixed(4)}°E
+          </span>
+          <strong className="text-pine">
+            {formatEgyptianAreaSqm(exactSqm, lang, "full")}
+          </strong>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <label className="space-y-1.5 block">
             <span className="text-pine/80 font-medium block">
@@ -142,9 +160,11 @@ function EditFieldForm({
               onChange={(e) => setSoilType(e.target.value as SoilType)}
               className="w-full h-10 rounded-lg bg-white border border-pine/15 px-3 text-sm text-pine focus:outline-none focus:border-teal"
             >
-              <option value="toshka_sand">Toshka Arid Sand</option>
-              <option value="qena_loam">Qena Nile Loam</option>
-              <option value="delta_clay">Delta Coastal Clay</option>
+              {EGYPT_SOIL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isAr ? opt.labelAr : opt.labelEn}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -157,11 +177,11 @@ function EditFieldForm({
               onChange={(e) => setCropType(e.target.value as CropType)}
               className="w-full h-10 rounded-lg bg-white border border-pine/15 px-3 text-sm text-pine focus:outline-none focus:border-teal"
             >
-              <option value="Unclassified">Unclassified</option>
-              <option value="Wheat">Wheat</option>
-              <option value="Corn">Corn / Maize</option>
-              <option value="Rice">Rice</option>
-              <option value="Sugarcane">Sugarcane</option>
+              {EGYPT_CROP_CATALOG.map((crop) => (
+                <option key={crop.value} value={crop.value}>
+                  {isAr ? crop.labelAr : crop.labelEn}
+                </option>
+              ))}
             </select>
           </label>
         </div>

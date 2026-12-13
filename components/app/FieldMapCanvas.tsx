@@ -13,6 +13,7 @@ import {
   Compass,
   Eye,
   Satellite,
+  LocateFixed,
 } from "lucide-react";
 import type {
   FieldRecord,
@@ -21,6 +22,14 @@ import type {
   RasterRenderMode,
 } from "@/types/telemetry";
 import { calculatePolygonMetrics, ensureClosedPolygon } from "@/lib/geo";
+import {
+  formatEgyptianAreaFromHectares,
+  formatEgyptianAreaSqm,
+} from "@/lib/egypt-agronomy";
+import {
+  buildUserLocationGeoJson,
+  getGeolocationErrorMessage,
+} from "@/lib/map-geolocation";
 
 interface FieldMapCanvasProps {
   fields: FieldRecord[];
@@ -69,6 +78,13 @@ export default function FieldMapCanvas({
   const [rasterMode, setRasterMode] = useState<RasterRenderMode>("smooth");
   const [layerOpacity, setLayerOpacity] = useState<number>(0.86);
   const [showPlaceLabels, setShowPlaceLabels] = useState<boolean>(true);
+  const [locating, setLocating] = useState<boolean>(false);
+  const [userLocation, setUserLocation] = useState<{
+    lng: number;
+    lat: number;
+    accuracy: number;
+  } | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
 
   const isDrawingRef = useRef(isDrawing);
   isDrawingRef.current = isDrawing;
@@ -322,6 +338,48 @@ export default function FieldMapCanvas({
         },
       });
 
+      // User current-location source & crisp flat ARDY indicator layers (zero pulsing)
+      map.addSource("ardy-user-location", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+
+      map.addLayer({
+        id: "ardy-user-location-accuracy",
+        type: "fill",
+        source: "ardy-user-location",
+        filter: ["==", ["get", "kind"], "accuracy"],
+        paint: {
+          "fill-color": "#3c756f",
+          "fill-opacity": 0.18,
+        },
+      });
+
+      map.addLayer({
+        id: "ardy-user-location-accuracy-outline",
+        type: "line",
+        source: "ardy-user-location",
+        filter: ["==", ["get", "kind"], "accuracy"],
+        paint: {
+          "line-color": "#c3db5f",
+          "line-width": 1.5,
+          "line-opacity": 0.75,
+        },
+      });
+
+      map.addLayer({
+        id: "ardy-user-location-dot",
+        type: "circle",
+        source: "ardy-user-location",
+        filter: ["==", ["get", "kind"], "point"],
+        paint: {
+          "circle-radius": 7,
+          "circle-color": "#c3db5f",
+          "circle-stroke-color": "#00292d",
+          "circle-stroke-width": 3,
+        },
+      });
+
       // Click handler: either drops a draw vertex or selects an existing saved field
       map.on("click", (e) => {
         if (isDrawingRef.current) {
@@ -523,6 +581,48 @@ export default function FieldMapCanvas({
     mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: 1100 });
   };
 
+  // Sync user GPS marker + accuracy halo onto MapLibre
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !userLocation) return;
+    const src = map.getSource("ardy-user-location") as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(
+        buildUserLocationGeoJson(userLocation.lng, userLocation.lat, userLocation.accuracy)
+      );
+    }
+  }, [userLocation, mapReady]);
+
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationNotice(getGeolocationErrorMessage(null, lang));
+      return;
+    }
+    setLocating(true);
+    setLocationNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lng = pos.coords.longitude;
+        const lat = pos.coords.latitude;
+        const accuracy = pos.coords.accuracy;
+        setUserLocation({ lng, lat, accuracy });
+        setLocating(false);
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 15.5, duration: 1100 });
+      },
+      (err) => {
+        setLocating(false);
+        setLocationNotice(getGeolocationErrorMessage(err, lang));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
+
+  useEffect(() => {
+    if (!locationNotice) return;
+    const t = window.setTimeout(() => setLocationNotice(null), 5500);
+    return () => window.clearTimeout(t);
+  }, [locationNotice]);
+
   return (
     <div className="relative w-full h-[520px] sm:h-[620px] rounded-[28px] overflow-hidden bg-[#0a0f0e] border border-pine/15 shadow-2xl">
       {/* Live MapLibre GL Canvas */}
@@ -550,8 +650,12 @@ export default function FieldMapCanvas({
                   ? `انقر على الخريطة (${drawCoords.length}/3 نقاط على الأقل)`
                   : `Click farmland (${drawCoords.length}/3+ vertices)`
                 : draftMetrics
-                ? `${drawCoords.length} pts • ${draftMetrics.areaHectares} ha (${draftMetrics.areaFeddans} fed)`
-                : `${drawCoords.length} pts`}
+                ? `${drawCoords.length} ${isAr ? "نقاط" : "pts"} • ${formatEgyptianAreaSqm(
+                    draftMetrics.areaSqMeters,
+                    lang,
+                    "full"
+                  )}`
+                : `${drawCoords.length} ${isAr ? "نقاط" : "pts"}`}
             </span>
             <div className="flex items-center gap-1.5 ml-1">
               <button
@@ -599,6 +703,30 @@ export default function FieldMapCanvas({
           ))}
         </div>
 
+        {/* My Current Location */}
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={locating}
+          className={`pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+            userLocation
+              ? "bg-lime text-pine font-semibold"
+              : "ardy-glass-pill text-cream hover:text-lime"
+          }`}
+          title={isAr ? "تحديد موقعي الحالي على الخريطة" : "Show my current location"}
+        >
+          <LocateFixed className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">
+            {locating
+              ? isAr
+                ? "جاري التحديد..."
+                : "Locating..."
+              : isAr
+              ? "موقعي"
+              : "My location"}
+          </span>
+        </button>
+
         {/* Toggle Labels */}
         <button
           type="button"
@@ -612,6 +740,17 @@ export default function FieldMapCanvas({
           <span className="hidden sm:inline">{isAr ? "الأسماء" : "Labels"}</span>
         </button>
       </div>
+
+      {/* Geolocation Error / Status Notice */}
+      {locationNotice && (
+        <div
+          role="status"
+          className="absolute top-16 left-3.5 z-20 max-w-sm rounded-xl ardy-glass-floating border-lime/40 px-3.5 py-2 text-xs text-cream flex items-center gap-2"
+        >
+          <LocateFixed className="w-3.5 h-3.5 text-lime shrink-0" />
+          <span>{locationNotice}</span>
+        </div>
+      )}
 
       {/* Loading Analysis Overlay Badge (Graceful Shimmer Skeleton Pill) */}
       {loadingAnalysis && (
@@ -657,7 +796,9 @@ export default function FieldMapCanvas({
           </div>
           <div className="flex justify-between pt-1 border-t border-white/[0.10] text-[10px] text-cream/65">
             <span>Pass: {telemetry.metadata.s1PassDate}</span>
-            <span>{telemetry.metadata.areaHectares} ha</span>
+            <span>
+              {formatEgyptianAreaFromHectares(telemetry.metadata.areaHectares, lang, "compact")}
+            </span>
           </div>
         </div>
       )}

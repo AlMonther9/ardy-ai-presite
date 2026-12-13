@@ -19,6 +19,7 @@ import type {
 } from "@/types/telemetry";
 import { getPrisma } from "./db";
 import { calculatePolygonMetrics, inferRegionLabel, PRESET_FIELDS } from "./geo";
+import { isValidCropType } from "./egypt-agronomy";
 import { solveCalibrationCD } from "./wcm";
 
 export interface TenantScope {
@@ -484,13 +485,7 @@ export async function updateField(
       ) {
         data.soilType = patch.soilType;
       }
-      if (
-        patch.cropType === "Wheat" ||
-        patch.cropType === "Corn" ||
-        patch.cropType === "Rice" ||
-        patch.cropType === "Sugarcane" ||
-        patch.cropType === "Unclassified"
-      ) {
+      if (isValidCropType(patch.cropType)) {
         data.cropType = patch.cropType;
       }
 

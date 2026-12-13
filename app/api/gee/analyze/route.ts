@@ -8,6 +8,7 @@ import { getServerSession } from "@/lib/auth/server";
 import { checkSlidingWindowRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { analyzeFieldWithGEE, getGEEConfigInfo } from "@/lib/gee";
 import { calculatePolygonMetrics } from "@/lib/geo";
+import { hectaresToFeddans } from "@/lib/egypt-agronomy";
 import {
   countUserDailyLiveScans,
   getCachedSnapshot,
@@ -119,11 +120,12 @@ export async function POST(req: Request) {
     if (!isDemoField && session.isAuthenticated) {
       const metrics = calculatePolygonMetrics(polygon);
       if (metrics.areaHectares > session.entitlements.maxAreaHectares) {
+        const limitFed = Math.round(hectaresToFeddans(session.entitlements.maxAreaHectares));
         return NextResponse.json(
           {
             code: "QUOTA_MAX_AREA",
-            error: `Polygon area (${metrics.areaHectares.toLocaleString()} ha) exceeds your plan limit (${session.entitlements.maxAreaHectares.toLocaleString()} ha).`,
-            errorAr: `مساحة الحقل (${metrics.areaHectares.toLocaleString()} هكتار) تتجاوز الحد المسموح (${session.entitlements.maxAreaHectares.toLocaleString()} هكتار).`,
+            error: `Polygon area (${metrics.areaFeddans.toLocaleString()} feddans) exceeds your plan limit (${limitFed.toLocaleString()} feddans).`,
+            errorAr: `مساحة الحقل (${metrics.areaFeddans.toLocaleString()} فدان) تتجاوز الحد المسموح (${limitFed.toLocaleString()} فدان).`,
           },
           { status: 403 }
         );

@@ -2,6 +2,7 @@ import { NextResponse, connection } from "next/server";
 import type { CreateFieldRequest } from "@/types/telemetry";
 import { getServerSession } from "@/lib/auth/server";
 import { calculatePolygonMetrics } from "@/lib/geo";
+import { hectaresToFeddans, isValidCropType } from "@/lib/egypt-agronomy";
 import {
   countUserPrivateFields,
   createField,
@@ -87,11 +88,12 @@ export async function POST(req: Request) {
     }
 
     if (metrics.areaHectares > session.entitlements.maxAreaHectares) {
+      const limitFed = Math.round(hectaresToFeddans(session.entitlements.maxAreaHectares));
       return NextResponse.json(
         {
           code: "QUOTA_MAX_AREA",
-          error: `Field area (${metrics.areaHectares.toLocaleString()} ha) exceeds your plan limit of ${session.entitlements.maxAreaHectares.toLocaleString()} ha.`,
-          errorAr: `مساحة الحقل (${metrics.areaHectares.toLocaleString()} هكتار) تتجاوز الحد المسموح (${session.entitlements.maxAreaHectares.toLocaleString()} هكتار).`,
+          error: `Field area (${metrics.areaFeddans.toLocaleString()} feddans) exceeds your plan limit of ${limitFed.toLocaleString()} feddans.`,
+          errorAr: `مساحة الحقل (${metrics.areaFeddans.toLocaleString()} فدان) تتجاوز الحد المسموح (${limitFed.toLocaleString()} فدان).`,
         },
         { status: 403 }
       );
@@ -118,7 +120,7 @@ export async function POST(req: Request) {
         nameAr: body.nameAr?.trim(),
         region: body.region?.trim(),
         soilType: body.soilType ?? "qena_loam",
-        cropType: body.cropType ?? "Corn",
+        cropType: isValidCropType(body.cropType) ? body.cropType : "Unclassified",
         polygon: body.polygon,
         isPreset: publishAsDemo,
         demoSortOrder: publishAsDemo ? body.demoSortOrder : undefined,
