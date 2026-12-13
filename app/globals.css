@@ -2,11 +2,13 @@
 @config "../tailwind.config.ts";
 
 @theme {
+  /* Official ARDY 5-color brand palette (public/brand-board.png) */
   --color-cream: #f9f4ee;
   --color-sage: #c2d6c8;
   --color-lime: #c3db5f;
   --color-teal: #3c756f;
   --color-pine: #00292d;
+  --color-danger: #b44335;
 
   --radius-organic: 40px 10px 40px 10px;
   --radius-organic-reverse: 10px 40px 10px 40px;
@@ -106,7 +108,7 @@ body {
 }
 
 ::selection {
-  background-color: #c3db5f;
+  background-color: #c2d6c8;
   color: #00292d;
 }
 
@@ -116,9 +118,9 @@ dialog.ardy-dialog {
   padding: 0;
   border: none;
   background: transparent;
-  max-width: min(94vw, 680px);
+  max-width: min(94vw, 560px);
   width: 100%;
-  color: #f9f4ee;
+  color: #00292d;
 }
 
 dialog.ardy-dialog:modal {
@@ -126,10 +128,67 @@ dialog.ardy-dialog:modal {
 }
 
 dialog.ardy-dialog::backdrop {
-  background: rgba(8, 12, 11, 0.66);
-  backdrop-filter: blur(10px);
+  background: rgba(0, 41, 45, 0.28);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+/* Top-Layer Accessible Toast Notification (modern-web-guidance: persistent-toast-notifications) */
+.ardy-toast-popover {
+  position: fixed;
+  inset: 72px 1rem auto 1rem;
+  margin-inline: auto;
+  width: min(560px, calc(100vw - 2rem));
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  z-index: 60;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), display 0.22s, overlay 0.22s;
+  transition-behavior: allow-discrete;
+}
+
+.ardy-toast-popover:is(:popover-open, .\:popover-open),
+.ardy-toast-popover[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .ardy-toast-popover:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes ardy-toast-nudge {
+  0% {
+    transform: translateY(-4px);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ardy-toast-card {
+    animation: ardy-toast-nudge 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ardy-toast-popover {
+    transition-duration: 0.05s;
+    transform: none !important;
+  }
+  .ardy-toast-card {
+    animation: none !important;
+  }
 }
 
 /* Responsive container-query tables (modern-web-guidance: responsive-table) */
@@ -286,21 +345,23 @@ dialog.ardy-dialog::backdrop {
 }
 
 .ardy-nav-partner {
-  background: rgba(0, 41, 45, 0.94);
-  color: #f9f4ee;
+  background: #ffffff;
+  color: #00292d;
   border: 1px solid rgba(0, 41, 45, 0.2);
 }
 .ardy-nav-partner:hover {
-  background: #3c756f;
+  background: rgba(194, 214, 200, 0.3);
+  border-color: #3c756f;
 }
 
 .ardy-nav-lang {
-  background: rgba(194, 214, 200, 0.25);
-  border: 1px solid rgba(60, 117, 111, 0.28);
-  color: #3c756f;
+  background: #ffffff;
+  border: 1px solid rgba(0, 41, 45, 0.18);
+  color: #00292d;
 }
 .ardy-nav-lang:hover {
-  background: rgba(194, 214, 200, 0.45);
+  background: rgba(194, 214, 200, 0.3);
+  border-color: #3c756f;
 }
 
 .ardy-nav-menu-btn {

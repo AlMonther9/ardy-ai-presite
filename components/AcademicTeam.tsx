@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { ArdyTreeArchLineArt } from "./LineArt";
+import { ardyButtonClass } from "@/components/ui/ArdyUI";
 
 interface AcademicTeamProps {
   lang: "en" | "ar";
@@ -135,14 +135,19 @@ export default function AcademicTeam({ lang }: AcademicTeamProps) {
           href="https://docs.google.com/document/d/1U6_Y6hu-2PCKvcQkDrzBDLMt-yY6lOkeA8bY6i9xm4M/edit"
           target="_blank"
           rel="noopener noreferrer"
-          className="btn-primary inline-flex items-center gap-2.5 px-6 py-3.5 text-xs sm:text-sm font-medium tracking-wide uppercase shadow-sm self-start lg:self-end whitespace-nowrap cursor-pointer"
+          className={ardyButtonClass({
+            variant: "primary",
+            tone: "light",
+            size: "lg",
+            className: "self-start lg:self-end",
+          })}
         >
           <span>
             {isAr
               ? "الاطلاع على وثيقة المقترح الأكاديمي"
               : "View Official Proposal Document"}
           </span>
-          <ExternalLink className="w-4 h-4 text-lime" />
+          <ExternalLink className="w-4 h-4" />
         </a>
       </div>
 
@@ -156,7 +161,7 @@ export default function AcademicTeam({ lang }: AcademicTeamProps) {
             {/* Col 1: Index & Discipline Tag (Span 3) */}
             <div className="md:col-span-3 space-y-1">
               <span className="font-mono text-xs text-teal font-bold block">
-                {member.id} // ECE 2026
+                {member.id} · ECE 2026
               </span>
               <span className="text-xs font-mono text-pine/50 block">
                 {member.discipline}

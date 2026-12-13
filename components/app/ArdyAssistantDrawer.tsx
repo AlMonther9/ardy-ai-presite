@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import Link from "next/link";
 import {
   X,
   Send,
@@ -27,6 +28,8 @@ import type {
   FieldTelemetryResponse,
   IotReadingRecord,
 } from "@/types/telemetry";
+import { useArdySession } from "@/components/auth/AuthSessionProvider";
+import { ardyButtonClass } from "@/components/ui/ArdyUI";
 import { ChatHistorySkeleton, ChatReplySkeleton } from "./ArdySkeleton";
 
 interface ArdyAssistantDrawerProps {
@@ -114,6 +117,12 @@ export default function ArdyAssistantDrawer({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const { session, setGuestDemoChat, getSignInHref } = useArdySession();
+  const isAuthenticated = session.isAuthenticated;
+  const authUserId = session.user?.id ?? null;
+  const guestQuota = session.guestDemoChat ?? { used: 0, limit: 3, remaining: 3 };
+  const guestChatExhausted = !isAuthenticated && guestQuota.remaining <= 0;
+
   const [isOpen, setIsOpen] = useState(false);
   const [clientSession, setClientSession] = useState<string>("web");
   const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
@@ -121,7 +130,9 @@ export default function ArdyAssistantDrawer({
   const [sending, setSending] = useState(false);
   const [input, setInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [storageMode, setStorageMode] = useState<"neon_postgres" | "local_fallback" | null>(null);
+  const [storageMode, setStorageMode] = useState<
+    "neon_postgres" | "local_fallback" | "ephemeral_demo" | null
+  >(null);
   const [serviceConfigured, setServiceConfigured] = useState<boolean>(true);
   const [liveStatus, setLiveStatus] = useState<string>("");
 
@@ -156,10 +167,15 @@ export default function ArdyAssistantDrawer({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Signed-in users get a deterministic per-field conversation ID (isolated server-side by ownerId)
+  // so chats sync cleanly across desktop and mobile devices. Guests stay strictly ephemeral.
   const conversationId = useMemo(() => {
     const fieldKey = (field?.id || "general").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    return `ardy-${clientSession}-${fieldKey}`.slice(0, 100);
-  }, [clientSession, field?.id]);
+    if (isAuthenticated && authUserId) {
+      return `ardy-field-${fieldKey}`.slice(0, 100);
+    }
+    return `demo-${clientSession}-${fieldKey}`.slice(0, 100);
+  }, [isAuthenticated, authUserId, clientSession, field?.id]);
 
   // Word-by-word fast reveal timer
   useEffect(() => {
@@ -188,23 +204,27 @@ export default function ArdyAssistantDrawer({
     return () => window.clearTimeout(timer);
   }, [typingState]);
 
-  // Load durable Neon Postgres history whenever drawer opens or active field changes
+  // Load durable Neon Postgres history for signed-in users, or sync demo quota for guests
   const fetchHistory = useCallback(async (convId: string) => {
     setLoadingHistory(true);
     setErrorMsg(null);
     setTypingState(null);
     setLiveStatus(isAr ? "جاري تحميل المحادثة..." : "Loading conversation...");
     try {
-      const res = await fetch(`/api/chat?conversationId=${encodeURIComponent(convId)}`);
+      const res = await fetch(`/api/chat?conversationId=${encodeURIComponent(convId)}`, {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = (await res.json()) as {
           messages?: ChatMessageRecord[];
-          storage?: "neon_postgres" | "local_fallback";
+          storage?: "neon_postgres" | "local_fallback" | "ephemeral_demo";
           configured?: boolean;
+          guestDemoChat?: { used: number; limit: number; remaining: number };
         };
         setMessages(Array.isArray(data.messages) ? data.messages : []);
         if (data.storage) setStorageMode(data.storage);
         if (typeof data.configured === "boolean") setServiceConfigured(data.configured);
+        if (data.guestDemoChat) setGuestDemoChat(data.guestDemoChat);
       }
     } catch {
       // Keep UI functional even if history load fails transiently
@@ -212,13 +232,13 @@ export default function ArdyAssistantDrawer({
       setLoadingHistory(false);
       setLiveStatus("");
     }
-  }, [isAr]);
+  }, [isAr, setGuestDemoChat]);
 
   useEffect(() => {
     if (isOpen && clientSession) {
       void fetchHistory(conversationId);
     }
-  }, [isOpen, conversationId, clientSession, fetchHistory]);
+  }, [isOpen, conversationId, authUserId, clientSession, fetchHistory]);
 
   // Smooth auto-scroll to newest message & during typewriter reveal
   useEffect(() => {
@@ -423,6 +443,10 @@ export default function ArdyAssistantDrawer({
             }
           : undefined;
 
+        const ephemeralHistory = !isAuthenticated
+          ? messages.slice(-6).map((m) => ({ role: m.role, content: m.content }))
+          : undefined;
+
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -433,13 +457,19 @@ export default function ArdyAssistantDrawer({
             field: fieldSummary,
             telemetry: cleanTelemetry,
             iotReadings: iotReadings && iotReadings.length > 0 ? iotReadings : undefined,
+            ephemeralHistory,
           }),
         });
 
         const payload = (await res.json().catch(() => ({}))) as Partial<ChatResponsePayload> & {
+          code?: string;
           error?: string;
           errorAr?: string;
         };
+
+        if (payload.guestDemoChat) {
+          setGuestDemoChat(payload.guestDemoChat);
+        }
 
         if (!res.ok || !payload.answer) {
           setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
@@ -495,7 +525,17 @@ export default function ArdyAssistantDrawer({
         textareaRef.current?.focus();
       }
     },
-    [sending, conversationId, field, telemetry, iotReadings, isAr]
+    [
+      sending,
+      conversationId,
+      field,
+      telemetry,
+      iotReadings,
+      isAr,
+      isAuthenticated,
+      messages,
+      setGuestDemoChat,
+    ]
   );
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -621,8 +661,8 @@ export default function ArdyAssistantDrawer({
               <span
                 className={`w-1 rounded-full transition-all ${
                   isResizing
-                    ? "h-16 bg-lime shadow-[0_0_12px_rgba(195,219,95,0.6)]"
-                    : "h-10 bg-white/15 group-hover:h-14 group-hover:bg-lime/75 group-focus-visible:bg-lime"
+                    ? "h-16 bg-lime"
+                    : "h-10 bg-white/15 group-hover:h-14 group-hover:bg-lime/80 group-focus-visible:bg-lime"
                 }`}
               />
             </div>
@@ -640,10 +680,14 @@ export default function ArdyAssistantDrawer({
                   <div className="flex items-center gap-1.5 text-[10.5px] text-cream/65 mt-0.5">
                     <Database className="w-3 h-3 text-lime/80 shrink-0" />
                     <span className="truncate">
-                      {storageMode === "neon_postgres"
+                      {!isAuthenticated
                         ? isAr
-                          ? "محادثة محفوظة في Neon DB"
-                          : "History synced to Neon Postgres"
+                          ? `وضع تجريبي • متبقي ${guestQuota.remaining} من ${guestQuota.limit} أسئلة مجانية`
+                          : `Demo mode • ${guestQuota.remaining}/${guestQuota.limit} free questions left`
+                        : storageMode === "neon_postgres"
+                        ? isAr
+                          ? "محادثة خاصة • محفوظة بحسابك"
+                          : "Private • Synced to your account"
                         : isAr
                         ? "شرح مباشر لبيانات القمر الصناعي"
                         : "Grounded in live satellite telemetry"}
@@ -684,8 +728,8 @@ export default function ArdyAssistantDrawer({
                 <span className="truncate font-medium">{contextSummaryChip}</span>
               </div>
               {iotReadings && iotReadings.length > 0 && (
-                <span className="shrink-0 px-2 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/35 text-emerald-200 font-mono text-[9.5px] font-bold">
-                  {iotReadings.length} IoT
+                <span className="shrink-0 font-mono text-[10px] text-cream/70">
+                  {iotReadings.length} {isAr ? "مجس" : "IoT"}
                 </span>
               )}
             </div>
@@ -774,12 +818,6 @@ export default function ArdyAssistantDrawer({
                         } ${isTyping ? "cursor-pointer" : ""}`}
                       >
                         {displayedContent}
-                        {isTyping && (
-                          <span
-                            aria-hidden="true"
-                            className="inline-block w-1.5 h-3.5 bg-lime/85 align-middle ms-1 rounded-xs animate-pulse"
-                          />
-                        )}
                       </div>
                     </div>
                   );
@@ -809,7 +847,27 @@ export default function ArdyAssistantDrawer({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* IME-Safe Auto-Growing Composer */}
+            {/* IME-Safe Auto-Growing Composer (or Friendly Link to /auth/sign-in when Guest 3-Turn Limit Reached) */}
+            {guestChatExhausted ? (
+              <div className="shrink-0 p-3.5 border-t border-white/[0.11] bg-black/25 space-y-2.5">
+                <p className="text-xs text-cream/85 leading-relaxed">
+                  {isAr
+                    ? "لقد استخدمت الأسئلة التجريبية الثلاثة المجانية. سجّل الدخول مجاناً لمواصلة المحادثة وحفظ سجل حقولك."
+                    : "You've used all 3 free demo questions. Sign in free to continue chatting and keep private history per field."}
+                </p>
+                <Link
+                  href={getSignInHref("sign-in")}
+                  className={ardyButtonClass({
+                    variant: "primary",
+                    tone: "dark",
+                    size: "md",
+                    fullWidth: true,
+                  })}
+                >
+                  {isAr ? "تسجيل الدخول للمتابعة" : "Sign in to continue"}
+                </Link>
+              </div>
+            ) : (
             <form
               ref={formRef}
               onSubmit={handleSubmit}
@@ -840,7 +898,7 @@ export default function ArdyAssistantDrawer({
                   type="submit"
                   disabled={sending || !input.trim()}
                   aria-label={isAr ? "إرسال السؤال" : "Send message"}
-                  className="shrink-0 w-9 h-9 rounded-xl bg-lime hover:bg-lime/90 disabled:opacity-40 disabled:cursor-not-allowed text-pine flex items-center justify-center transition-colors cursor-pointer"
+                  className="shrink-0 w-9 h-9 rounded-lg bg-lime hover:bg-cream disabled:opacity-40 disabled:cursor-not-allowed text-pine flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -854,6 +912,7 @@ export default function ArdyAssistantDrawer({
                 <span className="font-mono hidden sm:inline shrink-0">Enter ↵</span>
               </p>
             </form>
+            )}
           </div>
         </div>
       </dialog>
@@ -878,21 +937,16 @@ export default function ArdyAssistantDrawer({
         }}
         className="ardy-confirm-dialog"
       >
-        <div className="rounded-[22px] ardy-glass-floating border border-white/[0.16] p-5 space-y-4 text-cream">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-500/15 border border-red-400/35 flex items-center justify-center shrink-0">
-              <Trash2 className="w-4 h-4 text-red-300" />
-            </div>
-            <div className="space-y-1">
-              <h1 id={confirmTitleId} className="text-sm font-bold text-cream">
-                {isAr ? "حذف هذه المحادثة؟" : "Delete this conversation?"}
-              </h1>
-              <p id={confirmDescId} className="text-xs text-cream/70 leading-relaxed">
-                {isAr
-                  ? "سيتم مسح سجل رسائل هذا الحقل نهائياً من قاعدة البيانات ولا يمكن التراجع عن ذلك."
-                  : "This will permanently clear this field's chat history from Neon Postgres and cannot be undone."}
-              </p>
-            </div>
+        <div className="rounded-xl bg-white border border-sage p-5 space-y-4 text-pine shadow-xl">
+          <div className="space-y-1.5">
+            <h1 id={confirmTitleId} className="text-base font-semibold text-pine">
+              {isAr ? "حذف هذه المحادثة؟" : "Delete this conversation?"}
+            </h1>
+            <p id={confirmDescId} className="text-xs text-pine/70 leading-relaxed">
+              {isAr
+                ? "سيتم مسح سجل رسائل هذا الحقل نهائياً ولا يمكن التراجع عن ذلك."
+                : "This will permanently clear this field's chat history and cannot be undone."}
+            </p>
           </div>
 
           <form method="dialog" className="flex items-center justify-end gap-2 pt-1">
@@ -900,16 +954,16 @@ export default function ArdyAssistantDrawer({
               type="submit"
               value="cancel"
               autoFocus
-              className="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-xs font-semibold text-cream transition-colors cursor-pointer"
+              className={ardyButtonClass({ variant: "secondary", tone: "light", size: "sm" })}
             >
               {isAr ? "إلغاء" : "Cancel"}
             </button>
             <button
               type="submit"
               value="confirm"
-              className="px-3.5 py-2 rounded-xl bg-red-500/85 hover:bg-red-500 text-xs font-bold text-white transition-colors cursor-pointer"
+              className={ardyButtonClass({ variant: "destructive", tone: "light", size: "sm" })}
             >
-              {isAr ? "حذف المحادثة" : "Delete Chat"}
+              {isAr ? "حذف" : "Delete"}
             </button>
           </form>
         </div>

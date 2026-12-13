@@ -22,19 +22,24 @@ model Field {
   geom         Unsupported("geometry(Polygon, 4326)")?
   areaHectares Float
   areaFeddans  Float
-  centroidLat  Float
-  centroidLng  Float
-  isPreset     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  centroidLat   Float
+  centroidLng   Float
+  isPreset      Boolean  @default(false)
+  ownerId       String?  // Neon Auth user.id for private fields; null for public demo presets
+  demoSortOrder Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  snapshots    SatelliteSnapshot[]
-  iotNodes     IotNode[]
-  iotReadings  IotReading[]
-  chatMessages ChatMessage[]
+  snapshots     SatelliteSnapshot[]
+  iotNodes      IotNode[]
+  iotReadings   IotReading[]
+  chatMessages  ChatMessage[]
 
   @@index([soilType])
   @@index([isPreset])
+  @@index([ownerId])
+  @@index([ownerId, isPreset])
+  @@index([ownerId, createdAt])
 }
 
 model SatelliteSnapshot {
@@ -122,6 +127,7 @@ model CalibrationProfile {
 
 model ChatMessage {
   id             String   @id @default(cuid())
+  ownerId        String?  // Neon Auth user.id; strictly enforced on all persisted user chats
   conversationId String
   fieldId        String?
   field          Field?   @relation(fields: [fieldId], references: [id], onDelete: SetNull)
@@ -131,6 +137,8 @@ model ChatMessage {
   createdAt      DateTime @default(now())
 
   @@index([conversationId, createdAt])
+  @@index([ownerId, conversationId, createdAt])
+  @@index([ownerId, fieldId, createdAt])
   @@index([fieldId, createdAt])
 }
 

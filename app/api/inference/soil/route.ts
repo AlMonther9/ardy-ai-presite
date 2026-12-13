@@ -1,14 +1,31 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import type { SoilInferenceRequest } from "@/types/telemetry";
+import { getServerSession } from "@/lib/auth/server";
 import { runSoilInferenceAdapter } from "@/lib/wcm";
 
 /**
  * Pluggable Soil Moisture & Crop Inversion Adapter
- * - MODEL_MODE="analytical_wcm" (default): Executes Attema & Ulaby WCM in TypeScript.
- * - MODEL_MODE="ml_service": Forwards feature vector to AI/ML team's FastAPI service.
+ * Protected: requires authenticated user session OR valid internal `X-API-Key`.
  */
 export async function POST(req: Request) {
+  await connection();
   try {
+    const expectedApiKey = process.env.ML_SERVICE_API_KEY?.trim();
+    const providedApiKey = req.headers.get("x-api-key")?.trim();
+    const hasValidApiKey = Boolean(
+      expectedApiKey && providedApiKey && providedApiKey === expectedApiKey
+    );
+
+    if (!hasValidApiKey) {
+      const session = await getServerSession();
+      if (!session.isAuthenticated) {
+        return NextResponse.json(
+          { error: "Unauthorized: authentication required for direct inference calls." },
+          { status: 401 }
+        );
+      }
+    }
+
     const body = (await req.json()) as Partial<SoilInferenceRequest>;
 
     if (
@@ -24,8 +41,12 @@ export async function POST(req: Request) {
     const result = await runSoilInferenceAdapter({
       fieldId: body.fieldId,
       sigma0_vv_db: body.sigma0_vv_db,
-      sigma0_vh_db: typeof body.sigma0_vh_db === "number" ? body.sigma0_vh_db : body.sigma0_vv_db - 6.8,
-      incidenceAngleDeg: typeof body.incidenceAngleDeg === "number" ? body.incidenceAngleDeg : 38.0,
+      sigma0_vh_db:
+        typeof body.sigma0_vh_db === "number"
+          ? body.sigma0_vh_db
+          : body.sigma0_vv_db - 6.8,
+      incidenceAngleDeg:
+        typeof body.incidenceAngleDeg === "number" ? body.incidenceAngleDeg : 38.0,
       ndvi: body.ndvi,
       ndwi: typeof body.ndwi === "number" ? body.ndwi : 0.05,
       ndre: typeof body.ndre === "number" ? body.ndre : null,
@@ -48,4 +69,3 @@ export async function POST(req: Request) {
     );
   }
 }
-

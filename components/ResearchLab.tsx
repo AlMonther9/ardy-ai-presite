@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DielectricFresnelLineArt, RootSystemLineArt } from "./LineArt";
+import { DielectricFresnelLineArt } from "./LineArt";
 
 interface ResearchLabProps {
   lang: "en" | "ar";
@@ -54,7 +54,7 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
             <div>
               <span className="text-xs font-mono text-teal font-semibold block uppercase tracking-wider mb-1">
-                VARIABLE CONTROL // VOLUMETRIC SOIL MOISTURE
+                {isAr ? "تحكم تفاعلي • رطوبة التربة" : "Volumetric soil moisture control"}
               </span>
               <h3 className="text-xl sm:text-2xl font-bold text-pine font-sans">
                 {isAr ? "مؤشر الرطوبة الحجمية للتربة (mᵥ):" : "Root-Zone Volumetric Moisture Slider (mᵥ)"}
@@ -93,7 +93,7 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           {/* Readout 1: Complex Permittivity */}
           <div className="space-y-3 lg:pr-8 lg:border-r border-teal/15">
             <span className="text-xs font-mono text-teal uppercase font-semibold block">
-              01 // PERMITTIVITY (ε*)
+              01 · Permittivity (ε*)
             </span>
             <div className="text-4xl sm:text-5xl font-mono font-bold text-pine tracking-tight">
               {epsReal} <span className="text-base font-normal text-teal">- j{epsImag}</span>
@@ -111,7 +111,7 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           {/* Readout 2: Fresnel Power Reflection */}
           <div className="space-y-3 lg:pr-8 lg:border-r border-teal/15">
             <span className="text-xs font-mono text-teal uppercase font-semibold block">
-              02 // FRESNEL RATIO (R₀)
+              02 · Fresnel Ratio (R₀)
             </span>
             <div className="text-4xl sm:text-5xl font-mono font-bold text-pine tracking-tight">
               {r0} <span className="text-base font-normal text-teal">ratio</span>
@@ -129,7 +129,7 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           {/* Readout 3: Sentinel-1 Radar Backscatter */}
           <div className="space-y-3 lg:pr-8 lg:border-r border-teal/15">
             <span className="text-xs font-mono text-teal uppercase font-semibold block">
-              03 // RADAR BACKSCATTER (σ⁰)
+              03 · Radar Backscatter (σ⁰)
             </span>
             <div className="text-4xl sm:text-5xl font-mono font-bold text-pine tracking-tight">
               {sigma0_dB} <span className="text-base font-normal text-teal">dB (VV)</span>
@@ -147,7 +147,7 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           {/* Readout 4: Microwave Skin Depth */}
           <div className="space-y-3">
             <span className="text-xs font-mono text-teal uppercase font-semibold block">
-              04 // SKIN DEPTH (δ)
+              04 · Skin Depth (δ)
             </span>
             <div className="text-4xl sm:text-5xl font-mono font-bold text-pine tracking-tight">
               {skinDepth_cm} <span className="text-base font-normal text-teal">cm</span>
@@ -163,15 +163,15 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
           </div>
         </div>
 
-        {/* Large Architectural Physical Diagram Bar (Fluid & Panoramic) */}
-        <div className="rounded-[36px] bg-[#002428] text-cream border border-teal/25 p-8 sm:p-12 flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl">
+        {/* Calm Botanical Sage Foundational Axiom Callout */}
+        <div className="rounded-2xl bg-sage/25 text-pine border border-sage/85 p-7 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xs">
           <div className="flex items-center gap-6">
-            <DielectricFresnelLineArt className="w-16 h-16 text-lime shrink-0" />
+            <DielectricFresnelLineArt className="w-16 h-16 text-teal shrink-0" />
             <div className="space-y-1">
-              <span className="font-mono text-xs text-lime uppercase tracking-wider font-semibold block">
-                {isAr ? "الأساس الفيزيائي للاستشعار" : "FOUNDATIONAL DIELECTRIC AXIOM"}
+              <span className="font-mono text-xs text-teal uppercase tracking-wider font-semibold block">
+                {isAr ? "الأساس الفيزيائي للاستشعار" : "Foundational dielectric axiom"}
               </span>
-              <p className="text-sm sm:text-base text-cream/85 font-sans leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-base text-pine/85 font-sans leading-relaxed max-w-2xl">
                 {isAr
                   ? "المعادلة الحاكمة: ترفع جزيئات الماء الحر ثابت العزل الكلي للتربة بـ ٢٠ ضعفاً مقارنة بالحبيبات الرملية الجافة، مما يمنح الرادار حساسية استثنائية لرصد الرطوبة دون تأثر بالغيوم أو عواصف الغبار."
                   : "Free liquid water molecules elevate bulk soil permittivity by more than 20x compared to dry mineral particles, granting C-band radar extreme sensitivity to moisture without degradation from clouds or atmospheric aerosols."}
@@ -179,8 +179,8 @@ export default function ResearchLab({ lang }: ResearchLabProps) {
             </div>
           </div>
 
-          <div className="font-mono text-xs text-cream/70 text-right shrink-0">
-            <span className="text-lime font-bold text-sm block">Copernicus Sentinel-1 SAR</span>
+          <div className="font-mono text-xs text-pine/70 text-left lg:text-right shrink-0">
+            <span className="text-pine font-bold text-sm block">Copernicus Sentinel-1 SAR</span>
             <span>Google Earth Engine Pipeline</span>
           </div>
         </div>

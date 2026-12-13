@@ -38,52 +38,52 @@ export default function EquationsNotebook({ lang }: EquationsNotebookProps) {
         </div>
       </div>
 
-      {/* Bento Grid: Asymmetric Physical Formulations */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-12">
+      {/* Bento Grid: Asymmetric Physical Formulations (Airy Soft Sage & White Notebook Cards) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 mt-12">
         {/* Bento Hero Tile (Span 7): Water Cloud Model (WCM) Decoupling */}
-        <div className="lg:col-span-7 rounded-[36px] bg-[#002428] text-cream border border-teal/25 p-8 sm:p-12 flex flex-col justify-between shadow-xl">
+        <div className="lg:col-span-7 rounded-2xl bg-sage/25 text-pine border border-sage/85 p-7 sm:p-10 flex flex-col justify-between shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b border-teal/25 pb-4 mb-6">
+            <div className="flex items-center justify-between border-b border-sage/80 pb-4 mb-6">
               <div className="flex items-center gap-4">
-                <WaterCloudModelLineArt className="w-10 h-10 text-lime" />
+                <WaterCloudModelLineArt className="w-10 h-10 text-teal" />
                 <div>
-                  <h3 className="font-bold text-xl sm:text-2xl text-cream font-sans">
+                  <h3 className="font-bold text-xl sm:text-2xl text-pine font-sans">
                     {isAr ? "نموذج سحابة الماء (WCM) وفك التشتت" : "Water Cloud Model (WCM) Decoupling"}
                   </h3>
-                  <span className="text-xs text-cream/60 font-mono">Attema & Ulaby Formulation on Google Earth Engine</span>
+                  <span className="text-xs text-pine/65 font-mono">Attema &amp; Ulaby Formulation on Google Earth Engine</span>
                 </div>
               </div>
-              <span className="font-mono text-xs text-lime font-bold uppercase">Core Model</span>
+              <span className="font-mono text-xs text-teal font-semibold uppercase">Core Model</span>
             </div>
 
             {/* Formula Equation Banner */}
-            <div className="bg-[#00171a] border border-teal/35 p-6 rounded-2xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
-              <div className="text-lime font-bold text-base sm:text-lg mb-2">
+            <div className="bg-white border border-sage/85 p-5 sm:p-6 rounded-xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
+              <div className="text-pine font-bold text-base sm:text-lg mb-2">
                 mᵥ = [ ( (σ⁰_total - σ⁰_veg) / τ² ) - C ] / D
               </div>
-              <div className="text-[11px] text-cream/70 pt-2 border-t border-teal/30 mt-2 font-sans space-y-1">
+              <div className="text-[11px] text-pine/70 pt-2 border-t border-sage/60 mt-2 font-sans space-y-1">
                 <div>σ⁰_total = σ⁰_veg + τ² · σ⁰_soil • τ² = exp(-2 · B · V₂ · sec(θᵢ))</div>
-                <div>σ⁰_soil = C + D · mᵥ (Soil Dielectric & Roughness Component)</div>
+                <div>σ⁰_soil = C + D · mᵥ (Soil Dielectric &amp; Roughness Component)</div>
               </div>
             </div>
 
-            <p className="text-sm text-cream/80 leading-relaxed font-sans mt-4">
+            <p className="text-sm text-pine/80 leading-relaxed font-sans mt-4">
               {isAr
                 ? "في الحقول المزروعة، يختلط صدى الرادار العائد من الأوراق والسيقان (σ⁰_veg) مع صدى التربة المباشر (σ⁰_soil). يعالج نموذج سحابة الماء هذه الظاهرة بعزل أثر التشتت النباتي باستخدام مؤشرات Sentinel-2 الطيفية (NDVI و LAI)، مما يتيح حساب رطوبة التربة الحجمية بدقة تفريق ١٠ أمتار."
                 : "In vegetated agricultural fields, radar echoes mix direct leaf scattering (σ⁰_veg) with attenuated soil backscatter (σ⁰_soil). The WCM decouples canopy attenuation using multispectral Sentinel-2 NDVI and LAI metrics, enabling pure soil volumetric moisture inversion."}
             </p>
           </div>
 
-          <div className="pt-6 mt-8 border-t border-teal/25 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-cream/60">
+          <div className="pt-5 mt-8 border-t border-sage/80 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-pine/65">
             <span>Canopy Attenuation Factor: τ² = exp(-2·B·V₂·sec(θᵢ))</span>
-            <span className="text-lime">Calibrated on Egyptian Wheat & Corn</span>
+            <span className="text-teal font-semibold">Calibrated on Egyptian Wheat &amp; Corn</span>
           </div>
         </div>
 
         {/* Bento Tile 2 (Span 5): Radar Equation for Distributed Targets */}
-        <div className="lg:col-span-5 rounded-[36px] bg-white/70 border border-teal/20 p-8 sm:p-12 flex flex-col justify-between shadow-xs">
+        <div className="lg:col-span-5 rounded-2xl bg-white border border-sage/75 p-7 sm:p-10 flex flex-col justify-between shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b border-teal/15 pb-4 mb-6">
+            <div className="flex items-center justify-between border-b border-sage/60 pb-4 mb-6">
               <div className="flex items-center gap-3">
                 <SatelliteRadarBeamLineArt className="w-8 h-8 text-teal" />
                 <div>
@@ -95,11 +95,11 @@ export default function EquationsNotebook({ lang }: EquationsNotebookProps) {
               </div>
             </div>
 
-            <div className="bg-[#002428] text-cream p-5 rounded-2xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
-              <div className="text-lime font-bold text-sm sm:text-base mb-1">
+            <div className="bg-cream border border-sage/75 text-pine p-5 rounded-xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
+              <div className="text-pine font-bold text-sm sm:text-base mb-1">
                 Pᵣ = [ Pₜ · G² · λ² · σ⁰ · A_res ] / [ (4π)³ · R⁴ ]
               </div>
-              <div className="text-[11px] text-cream/70 pt-2 border-t border-teal/30 mt-2 font-sans">
+              <div className="text-[11px] text-pine/70 pt-2 border-t border-sage/60 mt-2 font-sans">
                 Pᵣ: Echo Power • G: Antenna Gain • σ⁰: Backscatter (dB) • R: Slant Range
               </div>
             </div>
@@ -111,15 +111,15 @@ export default function EquationsNotebook({ lang }: EquationsNotebookProps) {
             </p>
           </div>
 
-          <div className="pt-4 mt-6 border-t border-teal/15 text-xs text-pine/60 font-sans">
+          <div className="pt-4 mt-6 border-t border-sage/60 text-xs text-pine/60 font-sans">
             Wavelength λ = 5.55 cm penetrates dust and clouds with zero atmospheric loss.
           </div>
         </div>
 
         {/* Bento Tile 3 (Span 5): Dielectric Permittivity & Fresnel Boundary Law */}
-        <div className="lg:col-span-5 rounded-[36px] bg-white/70 border border-teal/20 p-8 sm:p-12 flex flex-col justify-between shadow-xs">
+        <div className="lg:col-span-5 rounded-2xl bg-white border border-sage/75 p-7 sm:p-10 flex flex-col justify-between shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b border-teal/15 pb-4 mb-6">
+            <div className="flex items-center justify-between border-b border-sage/60 pb-4 mb-6">
               <div className="flex items-center gap-3">
                 <DielectricFresnelLineArt className="w-8 h-8 text-teal" />
                 <div>
@@ -131,11 +131,11 @@ export default function EquationsNotebook({ lang }: EquationsNotebookProps) {
               </div>
             </div>
 
-            <div className="bg-[#002428] text-cream p-5 rounded-2xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
-              <div className="text-lime font-bold text-sm sm:text-base mb-1">
+            <div className="bg-cream border border-sage/75 text-pine p-5 rounded-xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
+              <div className="text-pine font-bold text-sm sm:text-base mb-1">
                 R₀ = | (1 - √(ε*)) / (1 + √(ε*)) |²
               </div>
-              <div className="text-[11px] text-cream/70 pt-2 border-t border-teal/30 mt-2 font-sans">
+              <div className="text-[11px] text-pine/70 pt-2 border-t border-sage/60 mt-2 font-sans">
                 ε* = ε&apos; - jε&apos;&apos; • R₀: Normal Fresnel Power Reflection Coefficient
               </div>
             </div>
@@ -147,46 +147,46 @@ export default function EquationsNotebook({ lang }: EquationsNotebookProps) {
             </p>
           </div>
 
-          <div className="pt-4 mt-6 border-t border-teal/15 text-xs text-pine/60 font-sans">
+          <div className="pt-4 mt-6 border-t border-sage/60 text-xs text-pine/60 font-sans">
             Dipolar relaxation of water molecules is the core active sensing mechanism.
           </div>
         </div>
 
         {/* Bento Tile 4 (Span 7): In-Situ IoT Calibration Objective */}
-        <div className="lg:col-span-7 rounded-[36px] bg-[#002428] text-cream border border-teal/25 p-8 sm:p-12 flex flex-col justify-between shadow-xl">
+        <div className="lg:col-span-7 rounded-2xl bg-sage/25 text-pine border border-sage/85 p-7 sm:p-10 flex flex-col justify-between shadow-xs">
           <div>
-            <div className="flex items-center justify-between border-b border-teal/25 pb-4 mb-6">
+            <div className="flex items-center justify-between border-b border-sage/80 pb-4 mb-6">
               <div className="flex items-center gap-4">
-                <IoTProbeLineArt className="w-10 h-10 text-lime" />
+                <IoTProbeLineArt className="w-10 h-10 text-teal" />
                 <div>
-                  <h3 className="font-bold text-xl sm:text-2xl text-cream font-sans">
+                  <h3 className="font-bold text-xl sm:text-2xl text-pine font-sans">
                     {isAr ? "المعايرة الميدانية بإنترنت الأشياء" : "In-Situ IoT Calibration Objective"}
                   </h3>
-                  <span className="text-xs text-cream/60 font-mono">Custom ECE PCB Telemetry Nodes (LoRaWAN / Cellular)</span>
+                  <span className="text-xs text-pine/65 font-mono">Custom ECE PCB Telemetry Nodes (LoRaWAN / Cellular)</span>
                 </div>
               </div>
-              <span className="font-mono text-xs text-lime font-bold uppercase">Hardware Bridge</span>
+              <span className="font-mono text-xs text-teal font-semibold uppercase">Hardware Bridge</span>
             </div>
 
-            <div className="bg-[#00171a] border border-teal/35 p-6 rounded-2xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
-              <div className="text-lime font-bold text-base sm:text-lg mb-2">
+            <div className="bg-white border border-sage/85 p-5 sm:p-6 rounded-xl font-mono text-xs overflow-x-auto my-6 text-center leading-relaxed">
+              <div className="text-pine font-bold text-base sm:text-lg mb-2">
                 Optimization: argmin(C, D) || mᵥ_radar(C, D) - mᵥ_IoT ||²
               </div>
-              <div className="text-[11px] text-cream/70 pt-2 border-t border-teal/30 mt-2 font-sans">
+              <div className="text-[11px] text-pine/70 pt-2 border-t border-sage/60 mt-2 font-sans">
                 FDR 70MHz Capacitance Probes • Encrypted MQTT/TLS • Ground Truth Validation
               </div>
             </div>
 
-            <p className="text-sm text-cream/80 leading-relaxed font-sans mt-4">
+            <p className="text-sm text-pine/80 leading-relaxed font-sans mt-4">
               {isAr
                 ? "تتعرض النماذج الفضائية العالمية للانحراف عند تطبيقها على التربة الطميية والرملية في مصر. يصمم فريقنا عقد استشعار ميدانية مخصصة تنقل قراءات ثابت العزل والملوحة آنياً لتدريب خوارزميات التعلم الآلي وتحديث ثوابت C و D باستمرار."
                 : "Global satellite models drift when applied to Egyptian clay and arid sandy loams. Our custom embedded hardware deployed across pilot farms streams ground-truth dielectric permittivity, EC, and moisture, continually calibrating empirical coefficients C and D."}
             </p>
           </div>
 
-          <div className="pt-6 mt-8 border-t border-teal/25 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-cream/60">
+          <div className="pt-5 mt-8 border-t border-sage/80 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-pine/65">
             <span>LoRaWAN 868.1 MHz Telemetry Link</span>
-            <span className="text-lime font-semibold">Toshka & Delta Pilot Networks</span>
+            <span className="text-teal font-semibold">Toshka &amp; Delta Pilot Networks</span>
           </div>
         </div>
       </div>

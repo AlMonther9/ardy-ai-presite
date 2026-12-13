@@ -9,11 +9,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Official ARDY 5-color brand palette (public/brand-board.png)
         cream: "#f9f4ee",
         sage: "#c2d6c8",
-        lime: "#c3db5f",
+        lime: "#c3db5f", // Data/logo accent only — avoid for general UI chrome
         teal: "#3c756f",
         pine: "#00292d",
+        // Quiet semantic destructive red (delete & form errors only)
+        danger: "#b44335",
       },
       borderRadius: {
         organic: "40px 10px 40px 10px",

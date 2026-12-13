@@ -30,6 +30,7 @@ import type {
 } from "@/types/telemetry";
 import AppShell from "./AppShell";
 import { IotDashboardSkeleton } from "./ArdySkeleton";
+import { ArdyButton, ardySegmentClass } from "@/components/ui/ArdyUI";
 
 const GATEWAY_CURL_SNIPPET = `curl -X POST https://ardy-proj.vercel.app/api/iot/ingest \\
   -H "Content-Type: application/json" \\
@@ -124,96 +125,97 @@ export default function IotCalibrationClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "all", label: "All Basins" },
-                { id: "toshka_sand", label: "Toshka Sand" },
-                { id: "qena_loam", label: "Qena Loam" },
-                { id: "delta_clay", label: "Delta Clay" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setSoilFilter(opt.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  soilFilter === opt.id
-                    ? "bg-pine text-lime shadow-xs"
-                    : "bg-white/80 border border-teal/20 text-pine/75 hover:bg-sage/30"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-sage/75">
+              {(
+                [
+                  { id: "all", label: "All Basins" },
+                  { id: "toshka_sand", label: "Toshka Sand" },
+                  { id: "qena_loam", label: "Qena Loam" },
+                  { id: "delta_clay", label: "Delta Clay" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSoilFilter(opt.id)}
+                  className={ardySegmentClass({
+                    active: soilFilter === opt.id,
+                    tone: "light",
+                  })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
-            <button
-              type="button"
+            <ArdyButton
+              variant="secondary"
+              size="sm"
               onClick={() => void fetchIotData(soilFilter)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal/25 bg-white/80 text-pine text-xs font-semibold hover:bg-pine hover:text-cream transition-colors disabled:opacity-50 cursor-pointer"
               title="Refresh ingested probe packets"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>{isAr ? "تحديث" : "Refresh"}</span>
-            </button>
+            </ArdyButton>
           </div>
         </div>
 
         {/* Graceful Skeleton Loading while Neon Postgres probe data loads */}
         {loading && !calibration && <IotDashboardSkeleton />}
 
-        {/* Honest Awaiting Hardware Notice when 0 real packets have arrived */}
+        {/* Calm Light-First Awaiting Hardware Notice when 0 real packets have arrived */}
         {!loading && nodes.length === 0 && readings.length === 0 && (
-          <div className="rounded-2xl bg-[#002428] text-cream border border-amber-300/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div className="rounded-xl bg-white text-pine border border-sage/80 border-s-4 border-s-teal p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
             <div className="flex items-start gap-3">
-              <Clock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+              <Clock className="w-5 h-5 text-teal shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300 block">
-                  AWAITING HARDWARE DEPLOYMENT • ZERO MOCK DATA ACTIVE
+                <span className="text-xs font-semibold text-teal block">
+                  {isAr ? "بانتظار توصيل المجسات الميدانية" : "Awaiting hardware deployment"}
                 </span>
-                <p className="text-xs sm:text-sm text-cream/85 leading-relaxed">
+                <p className="text-xs sm:text-sm text-pine/80 leading-relaxed">
                   {isAr
                     ? "لم يتم استقبال أي حزم فعلية من مجسات التربة الميدانية بعد. فور اتصال بوابة LoRaWAN/NB-IoT بواجهة POST /api/iot/ingest ستظهر القراءات ومعايرة RMSE و C/D تلقائياً."
                     : "No physical in-situ soil probes have reported yet. Once the LoRaWAN/NB-IoT gateway streams real FDR probe packets to POST /api/iot/ingest, RMSE, R², and optimized WCM (C, D) coefficients will compute automatically."}
                 </p>
               </div>
             </div>
-            <span className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/35 font-mono text-[11px] font-bold text-amber-200">
-              0 PROBES ONLINE
+            <span className="shrink-0 self-start sm:self-center font-mono text-xs font-medium text-pine/65">
+              {isAr ? "0 مجس متصل" : "0 probes online"}
             </span>
           </div>
         )}
 
-        {/* Calibration Summary Metrics Strip */}
+        {/* Calibration Summary Metrics Strip (Airy Sage Highlight + White Cards) */}
         {calibration && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="rounded-2xl bg-[#002428] text-cream border border-teal/30 p-5">
-              <span className="font-mono text-[10px] text-cream/60 uppercase block">
+            <div className="rounded-xl bg-sage/25 text-pine border border-sage/85 p-5 shadow-xs">
+              <span className="font-mono text-[10px] text-teal uppercase font-bold block">
                 Calibrated RMSE
               </span>
-              <div className="text-3xl font-bold font-mono text-lime mt-1">
+              <div className="text-3xl font-bold font-mono text-pine mt-1">
                 {calibration.calibratedRmse !== null ? calibration.calibratedRmse.toFixed(3) : "—"}
               </div>
-              <span className="text-[11px] font-mono text-cream/65 block mt-1">
+              <span className="text-[11px] font-mono text-pine/70 block mt-1">
                 {calibration.baselineRmse !== null
                   ? `m³/m³ (Base: ${calibration.baselineRmse.toFixed(3)})`
                   : "Needs ≥ 2 S1/IoT pairs"}
               </span>
             </div>
 
-            <div className="rounded-2xl bg-[#002428] text-cream border border-teal/30 p-5">
-              <span className="font-mono text-[10px] text-cream/60 uppercase block">
+            <div className="rounded-xl bg-sage/25 text-pine border border-sage/85 p-5 shadow-xs">
+              <span className="font-mono text-[10px] text-teal uppercase font-bold block">
                 R² Correlation
               </span>
-              <div className="text-3xl font-bold font-mono text-cream mt-1">
+              <div className="text-3xl font-bold font-mono text-pine mt-1">
                 {calibration.rSquared !== null ? calibration.rSquared.toFixed(3) : "—"}
               </div>
-              <span className="text-[11px] font-mono text-sage block mt-1">
+              <span className="text-[11px] font-mono text-pine/70 block mt-1">
                 {calibration.totalPairs} matched S1/IoT pairs
               </span>
             </div>
 
-            <div className="rounded-2xl bg-white/85 border border-teal/20 p-5">
+            <div className="rounded-xl bg-white border border-sage/75 p-5 shadow-xs">
               <span className="font-mono text-[10px] text-teal uppercase font-bold block">
                 WCM C (Roughness)
               </span>
@@ -227,7 +229,7 @@ export default function IotCalibrationClient() {
               </span>
             </div>
 
-            <div className="rounded-2xl bg-white/85 border border-teal/20 p-5">
+            <div className="rounded-xl bg-white border border-sage/75 p-5 shadow-xs">
               <span className="font-mono text-[10px] text-teal uppercase font-bold block">
                 WCM D (Sensitivity)
               </span>
@@ -241,7 +243,7 @@ export default function IotCalibrationClient() {
               </span>
             </div>
 
-            <div className="rounded-2xl bg-white/85 border border-teal/20 p-5 col-span-2 lg:col-span-1">
+            <div className="rounded-xl bg-white border border-sage/75 p-5 shadow-xs col-span-2 lg:col-span-1">
               <span className="font-mono text-[10px] text-teal uppercase font-bold block">
                 Probe Fleet Status
               </span>
@@ -258,7 +260,7 @@ export default function IotCalibrationClient() {
         {/* Main Grid: Scatter Calibration Plot + Real Hardware Gateway Integration Spec */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Scatter Plot: m_v_radar vs m_v_IoT */}
-          <div className="lg:col-span-7 rounded-[28px] bg-white/80 border border-teal/20 p-6 shadow-xs space-y-4">
+          <div className="lg:col-span-7 rounded-2xl bg-white border border-sage/75 p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-teal/15 pb-3">
               <div>
                 <span className="font-mono text-[10px] text-teal font-bold uppercase tracking-widest block">
@@ -348,48 +350,42 @@ export default function IotCalibrationClient() {
                       : "Once physical soil moisture packets arrive via POST /api/iot/ingest for a field with a cached Sentinel-1 pass, matched (mᵥ_IoT, mᵥ_radar) validation points and OLS drift calibration will plot here automatically."}
                   </p>
                 </div>
-                <span className="font-mono text-[10px] px-2.5 py-1 rounded-full bg-teal/10 text-teal font-semibold">
-                  STATUS: PENDING HARDWARE PACKETS ({calibration?.totalPairs ?? 0} / 2 MIN)
+                <span className="font-mono text-[11px] text-teal font-medium">
+                  Pending hardware packets ({calibration?.totalPairs ?? 0} / 2 minimum)
                 </span>
               </div>
             )}
           </div>
 
-          {/* Hardware Gateway Integration Endpoint Spec (No Mock Simulator) */}
-          <div className="lg:col-span-5 rounded-[28px] bg-[#002428] text-cream border border-teal/35 p-6 shadow-xl space-y-5">
-            <div className="border-b border-teal/25 pb-3 flex items-start justify-between gap-3">
+          {/* Hardware Gateway Integration Endpoint Spec (Light-First Notebook Card) */}
+          <div className="lg:col-span-5 rounded-2xl bg-white text-pine border border-sage/75 p-6 shadow-xs space-y-5">
+            <div className="border-b border-sage/60 pb-3 flex items-start justify-between gap-3">
               <div>
-                <span className="font-mono text-[10px] text-lime uppercase tracking-widest block">
-                  PRODUCTION INGESTION CONTRACT // POST /api/iot/ingest
+                <span className="font-mono text-[10px] text-teal font-bold uppercase tracking-widest block">
+                  POST /api/iot/ingest
                 </span>
-                <h2 className="text-lg font-bold text-cream font-sans mt-0.5">
+                <h2 className="text-lg font-bold text-pine font-sans mt-0.5">
                   {isAr ? "تكامل بوابة مجسات LoRaWAN / NB-IoT" : "Hardware Gateway Ingestion Spec"}
                 </h2>
               </div>
-              <span
-                className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold shrink-0 ${
-                  nodes.length > 0
-                    ? "bg-lime/20 text-lime border border-lime/40"
-                    : "bg-amber-400/15 text-amber-200 border border-amber-300/35"
-                }`}
-              >
-                {nodes.length > 0 ? "LIVE STREAM" : "PENDING HW"}
+              <span className="font-mono text-[11px] font-semibold text-teal shrink-0">
+                {nodes.length > 0 ? "Streaming" : "Ready"}
               </span>
             </div>
 
-            <div className="space-y-3 text-xs text-cream/80 leading-relaxed">
+            <div className="space-y-3 text-xs text-pine/80 leading-relaxed">
               <p>
                 {isAr
                   ? "نقطة الاستقبال جاهزة على الخادم لاستقبال حزم JSON من بوابة LoRaWAN أو MQTT ومطابقتها تلقائياً مع أحدث لقطة Sentinel-1."
                   : "The ingestion webhook is live. Each incoming probe packet is automatically paired against the target field's latest real Sentinel-1 snapshot (never fabricated) and stored for OLS C/D calibration."}
               </p>
 
-              <div className="rounded-xl bg-[#001a1d] border border-teal/30 p-3.5 font-mono text-[11px] space-y-1.5">
-                <div className="text-lime font-bold flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5" />
+              <div className="rounded-xl bg-cream/80 border border-sage/75 p-3.5 font-mono text-[11px] space-y-1.5">
+                <div className="text-pine font-bold flex items-center gap-1.5">
+                  <Cpu className="w-3.5 h-3.5 text-teal" />
                   <span>Required JSON Fields</span>
                 </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-cream/75 text-[10px]">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-pine/75 text-[10px]">
                   <span>• nodeCode (string)</span>
                   <span>• fieldId (parcel ID)</span>
                   <span>• vsmIot (0.02–0.65 m³/m³)</span>
@@ -401,33 +397,29 @@ export default function IotCalibrationClient() {
             </div>
 
             {/* Copyable Gateway cURL Reference */}
-            <div className="rounded-2xl bg-[#001518] border border-teal/30 p-3.5 font-mono text-[10px] text-cream/75 overflow-x-auto space-y-2">
+            <div className="rounded-xl bg-cream border border-sage/85 p-3.5 font-mono text-[10px] text-pine/85 overflow-x-auto space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-lime font-bold">
-                  <Terminal className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-1.5 text-pine font-bold">
+                  <Terminal className="w-3.5 h-3.5 text-teal" />
                   <span>Gateway Webhook cURL (LoRaWAN / MQTT Bridge)</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyCurl}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal/25 hover:bg-teal/45 text-cream text-[10px] cursor-pointer"
-                >
+                <ArdyButton variant="secondary" size="sm" onClick={handleCopyCurl}>
                   {copiedCurl ? (
                     <>
-                      <Check className="w-3 h-3 text-lime" /> Copied
+                      <Check className="w-3 h-3 text-teal" /> Copied
                     </>
                   ) : (
                     <>
                       <Copy className="w-3 h-3" /> Copy
                     </>
                   )}
-                </button>
+                </ArdyButton>
               </div>
-              <pre className="leading-relaxed whitespace-pre-wrap">{GATEWAY_CURL_SNIPPET}</pre>
+              <pre className="leading-relaxed whitespace-pre-wrap text-pine/80">{GATEWAY_CURL_SNIPPET}</pre>
             </div>
 
             {hasCalibrationStats && calibration?.lastCalibratedAt && (
-              <div className="text-[11px] font-mono text-lime/90 border-t border-teal/20 pt-3">
+              <div className="text-[11px] font-mono text-teal border-t border-sage/60 pt-3">
                 Last real OLS solve: {calibration.lastCalibratedAt.slice(0, 19).replace("T", " ")} UTC
               </div>
             )}
@@ -499,30 +491,30 @@ export default function IotCalibrationClient() {
             tabIndex={0}
             role="region"
             aria-labelledby={tableCaptionId}
-            className="ardy-table-wrapper border border-teal/20 bg-white/85 shadow-xs"
+            className="ardy-table-wrapper border border-sage/75 bg-white shadow-xs"
           >
             <table className="ardy-table text-left font-mono text-xs">
               <caption className="sr-only">
                 In-situ IoT soil moisture readings paired with Sentinel-1 radar moisture estimates
               </caption>
-              <thead className="bg-[#002428] text-cream">
+              <thead className="bg-sage/30 text-pine border-b border-sage">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-lime">
+                  <th scope="col" className="px-4 py-3 font-semibold text-pine">
                     Node / Timestamp
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Field Basin
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     IoT mᵥ
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Radar mᵥ
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     Residual Δ
                   </th>
-                  <th scope="col" className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3 font-semibold">
                     ε&apos; / Temp / EC
                   </th>
                 </tr>
@@ -570,7 +562,7 @@ export default function IotCalibrationClient() {
                           r.residualM3M3 === null
                             ? "text-pine/50"
                             : Math.abs(r.residualM3M3) > 0.025
-                            ? "text-[#c95d3e]"
+                            ? "text-danger"
                             : "text-teal"
                         }`}
                         style={{ ["--cell-label" as string]: '"Residual"' }}

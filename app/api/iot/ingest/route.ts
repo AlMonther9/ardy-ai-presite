@@ -1,18 +1,42 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import type { IotIngestPayload, SoilType } from "@/types/telemetry";
-import { getIotDashboardData, ingestIotReading } from "@/lib/repository";
+import { getServerSession } from "@/lib/auth/server";
+import {
+  getIotDashboardData,
+  ingestIotReading,
+  IotFieldNotFoundError,
+} from "@/lib/repository";
 
 export async function GET(req: NextRequest) {
   await connection();
   try {
+    const session = await getServerSession();
     const soilParam = req.nextUrl.searchParams.get("soilType") as SoilType | null;
     const validSoil =
-      soilParam === "toshka_sand" || soilParam === "qena_loam" || soilParam === "delta_clay"
+      soilParam === "toshka_sand" ||
+      soilParam === "qena_loam" ||
+      soilParam === "delta_clay"
         ? soilParam
         : undefined;
 
-    const { nodes, readings, calibration } = await getIotDashboardData(validSoil);
-    return NextResponse.json({ nodes, readings, calibration });
+    const includeDemoParam = req.nextUrl.searchParams.get("includeDemo");
+    const includeDemo = includeDemoParam !== "false";
+
+    const { nodes, readings, calibration } = await getIotDashboardData(
+      validSoil,
+      {
+        userId: session.user?.id ?? null,
+        isSuperAdmin: session.isSuperAdmin,
+      },
+      includeDemo
+    );
+
+    return NextResponse.json({
+      nodes,
+      readings,
+      calibration,
+      isAuthenticated: session.isAuthenticated,
+    });
   } catch (err) {
     console.error("[GET /api/iot/ingest] Error:", err);
     return NextResponse.json(
@@ -23,14 +47,24 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  await connection();
   try {
-    // Optional shared secret check for production LoRaWAN / MQTT gateways (Cybersecurity layer)
+    // Shared secret check for LoRaWAN / MQTT gateways (Cybersecurity layer)
     const expectedSecret = process.env.IOT_WEBHOOK_SECRET?.trim();
     if (expectedSecret) {
       const provided = req.headers.get("x-ardy-webhook-secret");
       if (provided !== expectedSecret) {
         return NextResponse.json(
           { error: "Unauthorized: invalid X-ARDY-Webhook-Secret header" },
+          { status: 401 }
+        );
+      }
+    } else {
+      // If webhook secret is unset, require an authenticated session so anonymous traffic cannot inject probe rows
+      const session = await getServerSession();
+      if (!session.isAuthenticated) {
+        return NextResponse.json(
+          { error: "Unauthorized: configure IOT_WEBHOOK_SECRET or sign in." },
           { status: 401 }
         );
       }
@@ -68,6 +102,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    if (err instanceof IotFieldNotFoundError) {
+      return NextResponse.json({ error: err.message }, { status: 404 });
+    }
     console.error("[POST /api/iot/ingest] Error:", err);
     return NextResponse.json(
       { error: "Failed to ingest IoT telemetry payload" },
@@ -75,4 +112,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

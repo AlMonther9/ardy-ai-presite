@@ -117,7 +117,7 @@ export default function Hero({ lang }: HeroProps) {
                           ? "تواصل معنا"
                           : "Get in Touch"}
                       </span>
-                      <ArrowUpRight className="w-4 h-4 text-lime" />
+                      <ArrowUpRight className="w-4 h-4 text-cream" />
                     </button>
                   </div>
                 </form>

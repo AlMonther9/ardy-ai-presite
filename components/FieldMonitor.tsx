@@ -8,7 +8,6 @@ import {
   Satellite,
   ArrowUpRight,
   RefreshCw,
-  Loader2,
   Droplets,
   Sprout,
   Thermometer,
@@ -22,13 +21,21 @@ import type {
   RasterRenderMode,
 } from "@/types/telemetry";
 import { RootSystemLineArt } from "./LineArt";
+import { SkeletonBar } from "./app/ArdySkeleton";
+import { ArdyButtonLink, ardyButtonClass, ardySegmentClass } from "@/components/ui/ArdyUI";
 
 const LandingMapPreview = dynamic(() => import("./LandingMapPreview"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full bg-[#0a0f0e] flex items-center justify-center font-mono text-xs text-lime gap-2">
-      <Loader2 className="w-4 h-4 animate-spin" />
-      <span>Initializing Copernicus Satellite Viewport...</span>
+    <div
+      className="w-full h-full bg-[#0a0f0e] flex flex-col items-center justify-center p-6 ardy-skeleton-dark"
+      aria-busy="true"
+    >
+      <div className="w-full max-w-xs space-y-2.5">
+        <SkeletonBar className="h-3 w-3/4 mx-auto rounded-md" />
+        <SkeletonBar className="h-2.5 w-1/2 mx-auto rounded-md" />
+      </div>
+      <span className="sr-only">Loading Copernicus Satellite Viewport</span>
     </div>
   ),
 });
@@ -176,11 +183,11 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 sm:pb-12 border-b border-teal/15">
         <div className="max-w-3xl">
           <div className="inline-flex items-center gap-2 font-mono text-xs text-teal font-semibold uppercase tracking-widest mb-2">
-            <span className="w-2 h-2 rounded-full bg-lime shadow-[0_0_8px_#c3db5f]" />
+            <Satellite className="w-3.5 h-3.5 text-teal shrink-0" />
             <span>
               {isAr
                 ? "بث حي من أقمار كوبرنيكوس • أحواض مصر الزراعية"
-                : "LIVE COPERNICUS SATELLITE FEED • EGYPTIAN PILOT BASINS"}
+                : "Copernicus satellite feed • Egyptian pilot basins"}
             </span>
           </div>
           <h2 className="text-2xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-pine font-sans">
@@ -196,27 +203,25 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
         </div>
 
         {/* Egyptian Pilot Basin Switcher */}
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-end">
+        <div className="self-start lg:self-end">
           {fields.length > 0 ? (
-            fields.map((f) => {
-              const isSelected = selectedField?.id === f.id;
-              const shortLabelEn = f.nameEn.split("(")[0].trim();
-              const shortLabelAr = f.nameAr.split("(")[0].trim();
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => handleSelectBasin(f)}
-                  className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-sans font-semibold transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-pine text-cream shadow-sm"
-                      : "bg-sage/20 text-pine/75 hover:bg-sage/40 hover:text-pine"
-                  }`}
-                >
-                  {isAr ? shortLabelAr : shortLabelEn}
-                </button>
-              );
-            })
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white border border-sage/75">
+              {fields.map((f) => {
+                const isSelected = selectedField?.id === f.id;
+                const shortLabelEn = f.nameEn.split("(")[0].trim();
+                const shortLabelAr = f.nameAr.split("(")[0].trim();
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => handleSelectBasin(f)}
+                    className={ardySegmentClass({ active: isSelected, tone: "light" })}
+                  >
+                    {isAr ? shortLabelAr : shortLabelEn}
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <span className="font-mono text-xs text-teal">
               {loadingFields ? "Loading monitored basins..." : "Scroll to load live basins"}
@@ -258,11 +263,10 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
                 key={layer.id}
                 type="button"
                 onClick={() => setActiveLayer(layer.id)}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  activeLayer === layer.id
-                    ? "bg-lime text-pine font-bold shadow-xs"
-                    : "text-cream/85 hover:text-cream hover:bg-white/[0.10]"
-                }`}
+                className={ardySegmentClass({
+                  active: activeLayer === layer.id,
+                  tone: "dark",
+                })}
               >
                 {isAr ? layer.ar : layer.en}
               </button>
@@ -328,7 +332,12 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
 
             <Link
               href={activeBasinHref}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lime/95 hover:bg-lime text-pine font-bold text-[11px] shadow-lg transition-colors"
+              className={ardyButtonClass({
+                variant: "primary",
+                tone: "dark",
+                size: "sm",
+                className: "hidden sm:inline-flex",
+              })}
             >
               <span>{isAr ? "فتح شاشة التحليلات" : "Open Full Cockpit"}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -370,15 +379,20 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
                       : "WGS 84 Geographic Parcel"}
                   </div>
                 </div>
-                <span className="shrink-0 px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/[0.12] font-mono text-[9px] text-lime uppercase">
+                <span className="shrink-0 font-mono text-[10px] text-lime font-medium">
                   {telemetry?.metadata.modelSource === "ml_service" ? "ML Active" : "WCM Baseline"}
                 </span>
               </div>
 
               {loadingAnalysis || !telemetry ? (
-                <div className="py-3 flex items-center gap-2 font-mono text-[11px] text-lime">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Querying Sentinel-1, Sentinel-2 &amp; ERA5-Land...</span>
+                <div className="py-2 space-y-2 ardy-skeleton-dark" aria-busy="true">
+                  <div className="grid grid-cols-2 gap-2">
+                    <SkeletonBar className="h-10 rounded-xl" />
+                    <SkeletonBar className="h-10 rounded-xl" />
+                    <SkeletonBar className="h-10 rounded-xl" />
+                    <SkeletonBar className="h-10 rounded-xl" />
+                  </div>
+                  <span className="sr-only">Querying Sentinel-1, Sentinel-2 and ERA5-Land</span>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
@@ -486,11 +500,11 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
 
       {/* 3-Column Unboxed Editorial Telemetry Ribbon (100% Real Live GEE Metrics) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-12 lg:gap-16 mt-14 pt-8 border-t border-teal/15">
-        {/* 01 // Volumetric Soil Moisture */}
+        {/* 01 · Volumetric Soil Moisture */}
         <div className="space-y-4">
           <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
             <Droplets className="w-4 h-4 text-teal" />
-            01 // VOLUMETRIC MOISTURE (mᵥ)
+            01 · Volumetric moisture (mᵥ)
           </span>
           <div className="text-5xl sm:text-6xl font-bold font-mono text-pine tracking-tight">
             {telemetry ? telemetry.agronomy.vsm_m3m3.toFixed(3) : "—"}
@@ -521,11 +535,11 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
           </div>
         </div>
 
-        {/* 02 // Canopy Fusion (Sentinel-2 L2A) */}
+        {/* 02 · Canopy Fusion (Sentinel-2 L2A) */}
         <div className="space-y-4">
           <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
             <Sprout className="w-4 h-4 text-teal" />
-            02 // CANOPY FUSION (S2 L2A)
+            02 · Canopy fusion (S2 L2A)
           </span>
           <div className="flex items-baseline gap-4 flex-wrap">
             <div className="text-5xl sm:text-6xl font-bold font-mono text-pine tracking-tight">
@@ -556,11 +570,11 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
           </div>
         </div>
 
-        {/* 03 // Precision Replenishment & Live Workspace CTA */}
+        {/* 03 · Precision Replenishment & Live Workspace CTA */}
         <div className="space-y-4">
           <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
             <Radar className="w-4 h-4 text-teal" />
-            03 // REPLENISHMENT &amp; WORKSPACE
+            03 · Replenishment &amp; workspace
           </span>
           <div className="flex items-center gap-4">
             <RootSystemLineArt className="w-12 h-12 text-teal shrink-0" />
@@ -600,13 +614,10 @@ export default function FieldMonitor({ lang }: FieldMonitorProps) {
               : "Open the workspace console to draw any parcel in Egypt and stream real Sentinel-1/2 telemetry."}
           </p>
           <div className="pt-4 border-t border-teal/15 flex flex-wrap items-center gap-3 text-xs font-sans font-semibold">
-            <Link
-              href="/app"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pine text-lime hover:bg-teal hover:text-cream transition-colors"
-            >
+            <ArdyButtonLink href="/app" variant="primary" size="sm">
               <span>{isAr ? "ارسم حقلك على الخريطة" : "Draw Your Own Field"}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
+            </ArdyButtonLink>
             <Link
               href={activeBasinHref}
               className="inline-flex items-center gap-1.5 text-teal hover:text-pine transition-colors"

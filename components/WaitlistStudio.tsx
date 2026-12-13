@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, CheckCircle2, ExternalLink } from "lucide-react";
-import { ArdyTreeArchLineArt, SatelliteRadarBeamLineArt, IoTProbeLineArt } from "./LineArt";
+import { ArdyTreeArchLineArt } from "./LineArt";
+import { ArdyButton, ardySegmentClass } from "@/components/ui/ArdyUI";
 
 interface WaitlistStudioProps {
   lang: "en" | "ar";
@@ -72,9 +73,9 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
           </p>
 
           {/* Strategic Feature List */}
-          <div className="space-y-4 pt-4 border-t border-teal/15 text-xs sm:text-sm font-sans text-pine/85">
+          <div className="space-y-4 pt-4 border-t border-sage/75 text-xs sm:text-sm font-sans text-pine/85">
             <div className="flex items-start gap-3">
-              <span className="text-teal font-bold font-mono">01 //</span>
+              <span className="text-teal font-semibold font-mono">01</span>
               <div>
                 <strong className="text-pine block font-semibold">
                   {isAr ? "وصول خاص لغرفة بيانات المستثمرين ومسرعات الأعمال" : "Investor & Accelerator Data Room Access"}
@@ -88,7 +89,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
             </div>
 
             <div className="flex items-start gap-3">
-              <span className="text-teal font-bold font-mono">02 //</span>
+              <span className="text-teal font-semibold font-mono">02</span>
               <div>
                 <strong className="text-pine block font-semibold">
                   {isAr ? "نشر عقد الاستشعار الميدانية بالمزارع الشريكة" : "In-Situ IoT Node Pilot Deployments"}
@@ -102,7 +103,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
             </div>
 
             <div className="flex items-start gap-3">
-              <span className="text-teal font-bold font-mono">03 //</span>
+              <span className="text-teal font-semibold font-mono">03</span>
               <div>
                 <strong className="text-pine block font-semibold">
                   {isAr ? "تكامل سحابي مباشر مع بيانات الأقمار الاصطناعية" : "Direct Orbital Telemetry Pipeline"}
@@ -117,26 +118,17 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
           </div>
         </div>
 
-        {/* Right Column (Span 6): Fluid Partnership Command Form */}
-        <div className="lg:col-span-6 bg-[#002428] text-cream rounded-[36px] border border-teal/25 p-8 sm:p-12 shadow-2xl relative">
-          <div
-            className="absolute inset-0 opacity-10 pointer-events-none"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(194, 214, 200, 0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(194, 214, 200, 0.2) 1px, transparent 1px)",
-              backgroundSize: "40px 40px",
-            }}
-          />
-
-          <div className="relative z-10 space-y-6">
+        {/* Right Column (Span 6): Airy Light-First Partnership Briefing Card */}
+        <div className="lg:col-span-6 bg-white text-pine rounded-2xl border border-sage/80 p-7 sm:p-10 shadow-xs">
+          <div className="space-y-6">
             <div>
-              <span className="font-mono text-xs text-lime font-bold uppercase tracking-wider block mb-1">
-                INSTITUTIONAL BRIEFING REQUEST
+              <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider block mb-1">
+                {isAr ? "طلب إيجاز مؤسسي" : "Institutional briefing"}
               </span>
-              <h3 className="text-2xl sm:text-3xl font-bold text-cream font-sans">
+              <h3 className="text-2xl sm:text-3xl font-bold text-pine font-sans">
                 {isAr ? "طلب إيجاز الشراكة الفني" : "Request Institutional Briefing"}
               </h3>
-              <p className="text-xs sm:text-sm text-cream/75 font-sans mt-1">
+              <p className="text-xs sm:text-sm text-pine/70 font-sans mt-1">
                 {isAr
                   ? "أدخل بريدك المؤسسي لتلقي الملف الاستثماري وعينات البيانات الرادارية."
                   : "Enter your corporate or institutional email to receive our deck and telemetry samples."}
@@ -152,10 +144,12 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                   className="space-y-5"
                   onSubmit={handleSubmit}
                 >
-                  {/* Role Selector Pills */}
+                  {/* Role Selector Segmented Control */}
                   <div className="space-y-1.5">
-                    <span className="text-xs font-mono text-cream/60 block">PARTNER CATEGORY:</span>
-                    <div className="flex flex-wrap gap-2 text-xs font-sans">
+                    <span className="text-xs font-medium text-pine/75 block">
+                      {isAr ? "فئة الشريك" : "Partner category"}
+                    </span>
+                    <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-cream border border-sage/75 text-xs font-sans">
                       {(
                         [
                           { id: "investor", labelEn: "Accelerator / VC", labelAr: "مستثمر / مسرعة أعمال" },
@@ -167,11 +161,10 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                           key={pill.id}
                           type="button"
                           onClick={() => setInterest(pill.id)}
-                          className={`px-4 py-2 rounded-xl transition-all cursor-pointer font-medium ${
-                            interest === pill.id
-                              ? "bg-lime text-pine font-bold shadow-sm"
-                              : "bg-pine/80 text-cream/70 hover:bg-pine border border-teal/30"
-                          }`}
+                          className={ardySegmentClass({
+                            active: interest === pill.id,
+                            tone: "light",
+                          })}
                         >
                           {isAr ? pill.labelAr : pill.labelEn}
                         </button>
@@ -180,22 +173,28 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                   </div>
 
                   {/* Input & Action */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-mono text-cream/60 block">INSTITUTIONAL EMAIL:</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="partner-email" className="text-xs font-medium text-pine/75 block">
+                      {isAr ? "البريد المؤسسي" : "Institutional email"}
+                    </label>
                     <input
+                      id="partner-email"
                       type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={isAr ? "partner@accelerator.com" : "partner@accelerator.com"}
-                      className="w-full bg-[#00171a] border border-teal/35 px-5 py-3.5 rounded-xl text-cream placeholder:text-cream/40 focus:outline-none focus:border-lime transition-all text-xs sm:text-sm font-sans"
+                      placeholder="partner@accelerator.com"
+                      className="w-full h-11 bg-cream/60 border border-sage px-4 rounded-lg text-pine placeholder:text-pine/45 focus:outline-none focus:border-teal transition-colors text-sm font-sans"
                       required
                     />
                   </div>
 
-                  <button
+                  <ArdyButton
                     type="submit"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
                     disabled={isSubmitting}
-                    className="w-full bg-lime text-pine hover:bg-cream disabled:opacity-60 py-4 px-8 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 font-sans font-bold text-xs sm:text-sm tracking-wide uppercase shadow-sm cursor-pointer whitespace-nowrap active:scale-[0.98]"
                   >
                     <span>
                       {isSubmitting
@@ -206,14 +205,14 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                         ? "إرسال طلب الإيجاز التقني"
                         : "Submit Briefing Request"}
                     </span>
-                    <ArrowRight className="w-4 h-4 text-pine" />
-                  </button>
+                    <ArrowRight className="w-4 h-4" />
+                  </ArdyButton>
 
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs font-sans text-cream/60 pt-2 gap-2">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs font-sans text-pine/65 pt-2 gap-2">
                     <span>{isAr ? "سرية تامة. رد مباشر خلال ٢٤ ساعة." : "Strict institutional confidentiality. 24h direct response."}</span>
                     <a
                       href="mailto:almonther.art@gmail.com?subject=Direct%20Inquiry:%20ARDY%20Partnership"
-                      className="text-lime hover:underline font-mono"
+                      className="text-teal hover:text-pine hover:underline font-mono font-medium"
                     >
                       almonther.art@gmail.com
                     </a>
@@ -224,15 +223,15 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                   key="success"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="bg-[#00171a] border border-teal/35 rounded-2xl p-8 text-center space-y-4"
+                  className="bg-sage/25 border border-sage/85 rounded-xl p-8 text-center space-y-4"
                 >
-                  <div className="w-14 h-14 rounded-full bg-lime/20 text-lime mx-auto flex items-center justify-center">
-                    <CheckCircle2 className="w-8 h-8 text-lime" />
+                  <div className="w-12 h-12 rounded-full bg-white border border-sage text-teal mx-auto flex items-center justify-center">
+                    <CheckCircle2 className="w-6 h-6 text-teal" />
                   </div>
-                  <h4 className="text-xl font-bold text-cream font-sans">
+                  <h4 className="text-xl font-bold text-pine font-sans">
                     {isAr ? "تم تسجيل طلبك بنجاح" : "Partnership Request Received"}
                   </h4>
-                  <p className="text-xs sm:text-sm text-cream/75 max-w-md mx-auto font-sans leading-relaxed">
+                  <p className="text-xs sm:text-sm text-pine/75 max-w-md mx-auto font-sans leading-relaxed">
                     {isAr
                       ? "سيتواصل معك مهندسو المشروع بالملف الاستثماري وبيانات المعايرة الميدانية لشبكة الاستشعار."
                       : "Our engineering leads will deliver our technical paper, orbital SAR samples, and telemetry validation data directly to your inbox."}
@@ -241,7 +240,7 @@ export default function WaitlistStudio({ lang }: WaitlistStudioProps) {
                     href="https://docs.google.com/document/d/1U6_Y6hu-2PCKvcQkDrzBDLMt-yY6lOkeA8bY6i9xm4M/edit"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs text-lime hover:underline font-semibold font-sans pt-2"
+                    className="inline-flex items-center gap-2 text-xs text-teal hover:text-pine hover:underline font-semibold font-sans pt-2"
                   >
                     <span>{isAr ? "تصفح وثيقة مقترح التخرج الأكاديمي كاملة" : "Read official graduation proposal document"}</span>
                     <ExternalLink className="w-3.5 h-3.5" />

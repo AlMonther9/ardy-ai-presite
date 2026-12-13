@@ -20,6 +20,7 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
   X,
   CheckCircle2,
   AlertTriangle,
@@ -27,6 +28,7 @@ import {
   SlidersHorizontal,
   ArrowUpRight,
 } from "lucide-react";
+import { useArdySession } from "@/components/auth/AuthSessionProvider";
 import type {
   FieldRecord,
   FieldTelemetryResponse,
@@ -35,8 +37,10 @@ import type {
   RasterRenderMode,
 } from "@/types/telemetry";
 import AppShell from "./AppShell";
+import { ardyButtonClass, ardySegmentClass } from "@/components/ui/ArdyUI";
 import { SegmentedGradientBar, SegmentedShareBar } from "./SegmentedMeter";
 import ArdyAssistantDrawer from "./ArdyAssistantDrawer";
+import ArdyToastNotice from "./ArdyToastNotice";
 import {
   FieldInspectorSkeleton,
   FieldListSkeleton,
@@ -66,11 +70,19 @@ export default function FieldTwinClient() {
 
   const [lang, setLang] = useState<"en" | "ar">("en");
   const isAr = lang === "ar";
+  const { session, getSignInHref } = useArdySession();
+  const userId = session.user?.id ?? null;
 
   const [fields, setFields] = useState<FieldRecord[]>([]);
   const [selectedField, setSelectedField] = useState<FieldRecord | null>(null);
   const [telemetry, setTelemetry] = useState<FieldTelemetryResponse | null>(null);
   const [iotReadings, setIotReadings] = useState<IotReadingRecord[]>([]);
+  const [demoSectionOpen, setDemoSectionOpen] = useState<boolean>(true);
+  const [signInPrompt, setSignInPrompt] = useState<{ text: string; key: number } | null>(null);
+
+  const notifySignInRequired = useCallback((text: string) => {
+    setSignInPrompt((prev) => ({ text, key: (prev?.key ?? 0) + 1 }));
+  }, []);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,9 +117,24 @@ export default function FieldTwinClient() {
         const data = (await res.json()) as FieldTelemetryResponse;
         setTelemetry(data);
       } else {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        const errData = (await res.json().catch(() => ({}))) as {
+          code?: string;
+          error?: string;
+          errorAr?: string;
+        };
+        if (errData.code === "AUTH_REQUIRED") {
+          notifySignInRequired(
+            isAr
+              ? errData.errorAr || "سجّل الدخول لتحديث القراءة من القمر الصناعي مباشرة."
+              : errData.error || "Sign in to run live satellite refreshes."
+          );
+          return;
+        }
         setTelemetry(null);
-        setAnalysisError(errData.error || `Live GEE query returned HTTP ${res.status}`);
+        setAnalysisError(
+          (isAr ? errData.errorAr || errData.error : errData.error) ||
+            `Live GEE query returned HTTP ${res.status}`
+        );
       }
     } catch (err) {
       setTelemetry(null);
@@ -115,9 +142,9 @@ export default function FieldTwinClient() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [isAr, notifySignInRequired]);
 
-  // Load fields & IoT probe logs from Neon Postgres
+  // Load tenant-scoped fields & IoT probe logs from Neon Postgres whenever auth state changes
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -125,8 +152,8 @@ export default function FieldTwinClient() {
     async function loadAll() {
       try {
         const [fieldsRes, iotRes] = await Promise.all([
-          fetch("/api/fields"),
-          fetch("/api/iot/ingest"),
+          fetch("/api/fields", { cache: "no-store" }),
+          fetch("/api/iot/ingest", { cache: "no-store" }),
         ]);
         const fieldsData = (await fieldsRes.json()) as { fields?: FieldRecord[] };
         const iotData = iotRes.ok
@@ -156,7 +183,7 @@ export default function FieldTwinClient() {
     return () => {
       active = false;
     };
-  }, [routeFieldId, fetchAnalysis]);
+  }, [routeFieldId, userId, fetchAnalysis]);
 
   const handleSelectField = (field: FieldRecord) => {
     setSelectedField(field);
@@ -167,12 +194,18 @@ export default function FieldTwinClient() {
     void fetchAnalysis(field, false);
   };
 
-  // Real aggregate metrics across all saved Neon PostGIS fields
+  const myFields = useMemo(() => fields.filter((f) => !f.isPreset), [fields]);
+  const demoFields = useMemo(() => fields.filter((f) => f.isPreset), [fields]);
+
+  // Aggregate ONLY the user's private fields once they own fields (excluding Demo Pilot Fields from personal ha total).
+  // In Public Demo Mode (or before the user draws their first parcel), summarize the curated Demo Pilot Fields.
   const portfolioStats = useMemo(() => {
-    const totalHa = fields.reduce((acc, f) => acc + f.areaHectares, 0);
-    const totalFed = fields.reduce((acc, f) => acc + f.areaFeddans, 0);
+    const usingPersonal = session.isAuthenticated && myFields.length > 0;
+    const scopeFields = usingPersonal ? myFields : demoFields;
+    const totalHa = scopeFields.reduce((acc, f) => acc + f.areaHectares, 0);
+    const totalFed = scopeFields.reduce((acc, f) => acc + f.areaFeddans, 0);
     const cropMap = new Map<string, number>();
-    for (const f of fields) {
+    for (const f of scopeFields) {
       cropMap.set(f.cropType, (cropMap.get(f.cropType) ?? 0) + f.areaHectares);
     }
     const crops = Array.from(cropMap.entries())
@@ -185,11 +218,13 @@ export default function FieldTwinClient() {
       .sort((a, b) => b.hectares - a.hectares);
 
     return {
+      usingPersonal,
+      count: scopeFields.length,
       totalHa: Number(totalHa.toFixed(1)),
       totalFed: Number(totalFed.toFixed(1)),
       crops,
     };
-  }, [fields]);
+  }, [session.isAuthenticated, myFields, demoFields]);
 
   const fieldIotLogs = useMemo(() => {
     if (!selectedField) return [];
@@ -407,11 +442,10 @@ export default function FieldTwinClient() {
                   key={layer.id}
                   type="button"
                   onClick={() => setActiveLayer(layer.id)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                    activeLayer === layer.id
-                      ? "bg-lime text-pine font-bold shadow-xs"
-                      : "text-cream/80 hover:text-cream hover:bg-white/[0.10]"
-                  }`}
+                  className={ardySegmentClass({
+                    active: activeLayer === layer.id,
+                    tone: "dark",
+                  })}
                 >
                   {isAr ? layer.ar : layer.en}
                 </button>
@@ -489,9 +523,21 @@ export default function FieldTwinClient() {
               <button
                 type="button"
                 disabled={!selectedField || refreshing}
-                onClick={() => selectedField && fetchAnalysis(selectedField, true)}
+                onClick={() => {
+                  if (!selectedField) return;
+                  if (!session.isAuthenticated) {
+                    notifySignInRequired(
+                      isAr
+                        ? "الوضع التجريبي يعرض القراءات المخزّنة. سجّل الدخول لتحديث المسح الفضائي مباشرة."
+                        : "Demo mode displays cached satellite passes. Sign in to run a live refresh."
+                    );
+                    return;
+                  }
+                  setSignInPrompt(null);
+                  void fetchAnalysis(selectedField, true);
+                }}
                 title={isAr ? "تحديث القراءة من القمر الصناعي" : "Refresh latest satellite scan"}
-                className="p-2 rounded-xl ardy-glass-pill text-cream hover:text-lime hover:border-lime/55 disabled:opacity-50 transition-colors cursor-pointer"
+                className="p-2 rounded-xl ardy-glass-pill text-cream hover:text-lime disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
               </button>
@@ -875,14 +921,14 @@ export default function FieldTwinClient() {
                     <button
                       type="button"
                       onClick={handleExportJson}
-                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white/[0.07] border border-white/[0.14] text-cream hover:bg-white/[0.14] text-[11px] font-semibold transition-colors cursor-pointer"
+                      className={ardyButtonClass({ variant: "secondary", tone: "dark", size: "sm" })}
                     >
                       <Download className="w-3.5 h-3.5 text-lime" />
                       <span>{isAr ? "تنزيل التقرير" : "Export Report"}</span>
                     </button>
                     <Link
                       href="/app"
-                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-lime/90 hover:bg-lime text-pine text-[11px] font-bold transition-colors"
+                      className={ardyButtonClass({ variant: "primary", tone: "dark", size: "sm" })}
                     >
                       <span>{isAr ? "لوحة الحقول" : "Full Console"}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -924,9 +970,13 @@ export default function FieldTwinClient() {
                 {isAr ? "مرصد حقول أرضي" : "ARDY Field Insights"}
               </h1>
               <span className="text-[11px] text-cream/65 block mt-0.5">
-                {isAr
-                  ? `${fields.length} حقل تحت المراقبة • ${humanInsights ? `آخر تحديث ${humanInsights.scanDateAr}` : "جاري المزامنة..."}`
-                  : `${fields.length} monitored fields • ${humanInsights ? `Updated ${humanInsights.scanDateEn}` : "Syncing..."}`}
+                {portfolioStats.usingPersonal
+                  ? isAr
+                    ? `${portfolioStats.count} حقل خاص بك • ${humanInsights ? `آخر تحديث ${humanInsights.scanDateAr}` : "جاري المزامنة..."}`
+                    : `${portfolioStats.count} private field${portfolioStats.count === 1 ? "" : "s"} • ${humanInsights ? `Updated ${humanInsights.scanDateEn}` : "Syncing..."}`
+                  : isAr
+                  ? `${portfolioStats.count} حقول تجريبية • ${humanInsights ? `آخر تحديث ${humanInsights.scanDateAr}` : "جاري المزامنة..."}`
+                  : `${portfolioStats.count} demo pilot basin${portfolioStats.count === 1 ? "" : "s"} • ${humanInsights ? `Updated ${humanInsights.scanDateEn}` : "Syncing..."}`}
               </span>
             </div>
             <div className="text-right">
@@ -960,50 +1010,196 @@ export default function FieldTwinClient() {
             )}
           </div>
 
-          {/* 3. Interactive Field Switcher & Action Queue */}
-          <div className="space-y-1">
+          {/* Top-Layer Accessible Sign-In Notice when Guest Triggers Live Refresh */}
+          <ArdyToastNotice
+            message={!session.isAuthenticated ? (signInPrompt?.text ?? null) : null}
+            noticeKey={signInPrompt?.key ?? 0}
+            actionHref={getSignInHref("sign-in")}
+            actionLabel={isAr ? "تسجيل الدخول" : "Sign in"}
+            secondaryHref={getSignInHref("sign-up")}
+            secondaryLabel={isAr ? "إنشاء حساب" : "Sign up"}
+            onDismiss={() => setSignInPrompt(null)}
+            lang={lang}
+          />
+
+          {/* 3. Interactive Field Switcher — Separated My Fields & Collapsible Demo Fields (No Glowing Dots) */}
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[10.5px] text-cream/60 font-medium px-0.5">
-              <span>{isAr ? "حقولك المراقبة (اضغط للاختيار)" : "Monitored Fields"}</span>
+              <span>
+                {session.isAuthenticated
+                  ? isAr
+                    ? "حقولي"
+                    : "My fields"
+                  : isAr
+                  ? "الحقول التجريبية"
+                  : "Demo fields"}
+              </span>
               <span>{isAr ? "المحصول والمساحة" : "Crop & Area"}</span>
             </div>
-            <div className="space-y-1 max-h-[126px] overflow-y-auto ardy-glass-scroll pr-0.5">
+            <div className="space-y-1.5 max-h-[164px] overflow-y-auto ardy-glass-scroll pr-0.5">
               {loading && fields.length === 0 ? (
                 <FieldListSkeleton tone="dark" count={3} />
               ) : (
-                fields.map((f) => {
-                const isActive = selectedField?.id === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => handleSelectField(f)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-white/[0.14] border-lime/65 text-cream shadow-xs"
-                        : "bg-white/[0.04] border-white/[0.08] text-cream/85 hover:border-white/[0.20] hover:bg-white/[0.09]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isActive ? "bg-lime shadow-[0_0_8px_#c3db5f]" : "bg-white/35"
-                        }`}
-                      />
-                      <span className="text-xs font-semibold truncate">
-                        {isAr ? f.nameAr : f.nameEn}
-                      </span>
-                    </div>
-                    <span className="text-[10.5px] text-lime shrink-0">
-                      {f.cropType === "Unclassified"
-                        ? isAr
-                          ? "غير محدد"
-                          : "Unassigned"
-                        : f.cropType}{" "}
-                      • {f.areaHectares} {isAr ? "هـ" : "ha"}
-                    </span>
-                  </button>
-                );
-              }))}
+                <>
+                  {session.isAuthenticated && myFields.length === 0 && (
+                    <Link
+                      href="/app"
+                      className="block px-3 py-2 rounded-lg border border-dashed border-white/20 bg-white/[0.04] text-[11px] text-cream/85 hover:text-lime transition-colors"
+                    >
+                      {isAr
+                        ? "لم تضف حقلاً خاصاً بعد — افتح لوحة الحقول لرسم أرضك"
+                        : "No private fields yet — open Field Console to map your farm"}
+                    </Link>
+                  )}
+
+                  {session.isAuthenticated &&
+                    myFields.map((f) => {
+                      const isActive = selectedField?.id === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => handleSelectField(f)}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? "bg-white/[0.15] border-lime/65 text-cream"
+                              : "bg-white/[0.04] border-white/[0.08] text-cream/85 hover:border-white/[0.20] hover:bg-white/[0.09]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              aria-hidden="true"
+                              className={`w-1 h-3.5 rounded-full shrink-0 ${
+                                isActive ? "bg-lime" : "bg-white/20"
+                              }`}
+                            />
+                            <span className="text-xs font-medium truncate">
+                              {isAr ? f.nameAr : f.nameEn}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[10.5px] shrink-0 ${
+                              isActive ? "text-lime" : "text-cream/65"
+                            }`}
+                          >
+                            {f.cropType === "Unclassified"
+                              ? isAr
+                                ? "غير محدد"
+                                : "Unassigned"
+                              : f.cropType}{" "}
+                            · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                  {demoFields.length > 0 &&
+                    (session.isAuthenticated ? (
+                      <div className="pt-1.5 border-t border-white/[0.09] space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => setDemoSectionOpen((v) => !v)}
+                          aria-expanded={demoSectionOpen}
+                          className="w-full flex items-center justify-between text-[10.5px] text-cream/65 hover:text-cream px-0.5 cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            {demoSectionOpen ? (
+                              <ChevronDown className="w-3 h-3 text-lime" />
+                            ) : (
+                              <ChevronRight className="w-3 h-3 text-lime" />
+                            )}
+                            <span>
+                              {isAr
+                                ? `الحقول التجريبية (${demoFields.length})`
+                                : `Demo fields (${demoFields.length})`}
+                            </span>
+                          </span>
+                        </button>
+
+                        {demoSectionOpen &&
+                          demoFields.map((f) => {
+                            const isActive = selectedField?.id === f.id;
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => handleSelectField(f)}
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                                  isActive
+                                    ? "bg-white/[0.15] border-lime/65 text-cream"
+                                    : "bg-white/[0.03] border-white/[0.07] text-cream/80 hover:border-white/[0.18] hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-1 h-3.5 rounded-full shrink-0 ${
+                                      isActive ? "bg-lime" : "bg-white/20"
+                                    }`}
+                                  />
+                                  <span className="text-xs font-medium truncate">
+                                    {isAr ? f.nameAr : f.nameEn}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-[10.5px] shrink-0 ${
+                                    isActive ? "text-lime" : "text-cream/60"
+                                  }`}
+                                >
+                                  {f.cropType === "Unclassified"
+                                    ? isAr
+                                      ? "غير محدد"
+                                      : "Unassigned"
+                                    : f.cropType}{" "}
+                                  · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    ) : (
+                      demoFields.map((f) => {
+                        const isActive = selectedField?.id === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => handleSelectField(f)}
+                            className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                              isActive
+                                ? "bg-white/[0.15] border-lime/65 text-cream"
+                                : "bg-white/[0.04] border-white/[0.08] text-cream/85 hover:border-white/[0.20] hover:bg-white/[0.09]"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className={`w-1 h-3.5 rounded-full shrink-0 ${
+                                  isActive ? "bg-lime" : "bg-white/20"
+                                }`}
+                              />
+                              <span className="text-xs font-medium truncate">
+                                {isAr ? f.nameAr : f.nameEn}
+                              </span>
+                            </div>
+                            <span
+                              className={`text-[10.5px] shrink-0 ${
+                                isActive ? "text-lime" : "text-cream/65"
+                              }`}
+                            >
+                              {f.cropType === "Unclassified"
+                                ? isAr
+                                  ? "غير محدد"
+                                  : "Unassigned"
+                                : f.cropType}{" "}
+                              · {f.areaHectares} {isAr ? "هـ" : "ha"}
+                            </span>
+                          </button>
+                        );
+                      })
+                    ))}
+                </>
+              )}
             </div>
           </div>
 

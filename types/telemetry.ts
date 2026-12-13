@@ -36,6 +36,11 @@ export interface FieldRecord {
   areaFeddans: number;
   centroid: [number, number]; // [lng, lat]
   isPreset: boolean;
+  ownerId?: string | null;
+  demoSortOrder?: number;
+  isOwned?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,6 +52,19 @@ export interface CreateFieldRequest {
   soilType: SoilType;
   cropType: CropType;
   polygon: Polygon;
+  isPreset?: boolean; // Honored server-side ONLY for Superadmin
+  demoSortOrder?: number;
+}
+
+export interface UpdateFieldRequest {
+  nameEn?: string;
+  nameAr?: string;
+  region?: string;
+  soilType?: SoilType;
+  cropType?: CropType;
+  polygon?: Polygon;
+  isPreset?: boolean; // Superadmin only: promote to Public Demo / demote to private
+  demoSortOrder?: number;
 }
 
 export interface FieldAnalyzeRequest {
@@ -345,6 +363,11 @@ export interface ChatResponsePayload {
   model: string;
   conversationId: string;
   answer: string;
-  storage: "neon_postgres" | "local_fallback";
+  storage: "neon_postgres" | "local_fallback" | "ephemeral_demo";
   createdAt: string;
+  guestDemoChat?: {
+    used: number;
+    limit: number;
+    remaining: number;
+  };
 }

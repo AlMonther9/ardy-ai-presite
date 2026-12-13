@@ -3,7 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Menu, X, Satellite, ArrowUpRight } from "lucide-react";
+import { Menu, X, Satellite, ArrowUpRight, LogIn, User } from "lucide-react";
+import { useArdySession } from "@/components/auth/AuthSessionProvider";
+import { ardyButtonClass } from "@/components/ui/ArdyUI";
 import { ArdyTreeArchLineArt } from "./LineArt";
 
 interface NavbarProps {
@@ -13,6 +15,7 @@ interface NavbarProps {
 
 export default function Navbar({ lang, onToggleLang }: NavbarProps) {
   const isAr = lang === "ar";
+  const { session } = useArdySession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isStuck, setIsStuck] = useState(false);
   const stickyRef = useRef<HTMLElement>(null);
@@ -67,7 +70,7 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
   }, [mobileMenuOpen]);
 
   const navLinks = [
-    { href: "#physics-3d", en: "3D Radar", ar: "الرادار ثلاثي الأبعاد" },
+    // { href: "#physics-3d", en: "3D Radar", ar: "الرادار ثلاثي الأبعاد" },
     { href: "#monitor", en: "Live Feed", ar: "المرصد الحي" },
     { href: "#research-lab", en: "Dielectric Lab", ar: "مختبر العزل" },
     { href: "#equations", en: "WCM", ar: "المعادلات" },
@@ -130,7 +133,7 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
               <button
                 type="button"
                 onClick={onToggleLang}
-                className="ardy-nav-lang inline-flex items-center justify-center px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="ardy-nav-lang inline-flex items-center justify-center px-2.5 h-8 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                 aria-label="Toggle language"
               >
                 <span className={isAr ? "font-sans" : "font-cairo"}>
@@ -141,16 +144,41 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
               {/* Goal 1: Partner with us */}
               <a
                 href="#partner"
-                className="ardy-nav-partner hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all cursor-pointer whitespace-nowrap"
+                className="ardy-nav-partner hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
-                <ArdyTreeArchLineArt className="w-3.5 h-3.5 text-lime" />
+                <ArdyTreeArchLineArt
+                  className={`w-3.5 h-3.5 ${isStuck ? "text-lime" : "text-teal"}`}
+                />
                 <span>{isAr ? "تواصل معنا" : "Partner with us"}</span>
               </a>
 
-              {/* Goal 2: Launch Field Console */}
+              {/* Account / Sign In Link */}
+              {session.isAuthenticated ? (
+                <Link
+                  href="/account"
+                  className="ardy-nav-lang hidden sm:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{isAr ? "حسابي" : "Account"}</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/auth/sign-in"
+                  className="ardy-nav-lang hidden sm:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>{isAr ? "دخول" : "Sign in"}</span>
+                </Link>
+              )}
+
+              {/* Goal 2: Launch Field Console (Primary CTA — Pine on light, flat Lime on dark glass) */}
               <Link
                 href="/app"
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[36px] rounded-xl bg-lime text-pine hover:bg-cream hover:text-pine text-xs font-bold tracking-wide shadow-[0_6px_20px_rgba(195,219,95,0.25)] transition-all cursor-pointer whitespace-nowrap"
+                className={ardyButtonClass({
+                  variant: "primary",
+                  tone: isStuck ? "dark" : "light",
+                  size: "sm",
+                })}
               >
                 <Satellite className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">
@@ -220,7 +248,12 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
                 <Link
                   href="/app"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-lime text-pine font-bold text-xs tracking-wide uppercase shadow-sm"
+                  className={ardyButtonClass({
+                    variant: "primary",
+                    tone: isStuck ? "dark" : "light",
+                    size: "lg",
+                    fullWidth: true,
+                  })}
                 >
                   <Satellite className="w-4 h-4" />
                   <span>{isAr ? "تشغيل منصة الحقول الحية" : "Launch Field Console"}</span>
@@ -229,13 +262,16 @@ export default function Navbar({ lang, onToggleLang }: NavbarProps) {
                 <a
                   href="#partner"
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs tracking-wide uppercase transition-colors ${
-                    isStuck
-                      ? "bg-white/[0.10] border border-white/[0.18] text-cream hover:bg-white/[0.18]"
-                      : "bg-pine text-cream hover:bg-teal"
-                  }`}
+                  className={ardyButtonClass({
+                    variant: "secondary",
+                    tone: isStuck ? "dark" : "light",
+                    size: "lg",
+                    fullWidth: true,
+                  })}
                 >
-                  <ArdyTreeArchLineArt className="w-4 h-4 text-lime" />
+                  <ArdyTreeArchLineArt
+                    className={`w-4 h-4 ${isStuck ? "text-lime" : "text-teal"}`}
+                  />
                   <span>{isAr ? "تواصل معنا للشراكة" : "Partner with us"}</span>
                 </a>
               </div>

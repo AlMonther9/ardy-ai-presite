@@ -13,6 +13,7 @@ import {
   Minimize2,
   Activity,
 } from "lucide-react";
+import { ardySegmentClass } from "@/components/ui/ArdyUI";
 
 export interface LiveFieldTwinContext {
   fieldNameEn: string;
@@ -1129,21 +1130,21 @@ export default function Radar3DSection({ lang, liveField }: Radar3DSectionProps)
               </span>
               {(
                 [
-                  { id: "natural", labelEn: "🌾 True Biome", labelAr: "🌾 الحقل الطبيعي" },
-                  { id: "radar", labelEn: "🛰️ SAR Radar σ⁰", labelAr: "🛰️ التشتت الراداري σ⁰" },
-                  { id: "moisture", labelEn: "💧 VSM mᵥ", labelAr: "💧 الرطوبة mᵥ" },
-                  { id: "ndvi", labelEn: "🌿 S2 NDVI", labelAr: "🌿 الغطاء الخضري" },
-                  { id: "xray", labelEn: "🔬 Roots X-Ray", labelAr: "🔬 الجذور والعزل" },
+                  { id: "natural", labelEn: "True Biome", labelAr: "الحقل الطبيعي" },
+                  { id: "radar", labelEn: "SAR Radar σ⁰", labelAr: "التشتت الراداري σ⁰" },
+                  { id: "moisture", labelEn: "VSM mᵥ", labelAr: "الرطوبة mᵥ" },
+                  { id: "ndvi", labelEn: "S2 NDVI", labelAr: "الغطاء الخضري" },
+                  { id: "xray", labelEn: "Roots X-Ray", labelAr: "الجذور والعزل" },
                 ] as const
               ).map((layer) => (
                 <button
                   key={layer.id}
+                  type="button"
                   onClick={() => setActiveLayer(layer.id)}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 ${
-                    activeLayer === layer.id
-                      ? "bg-lime text-pine font-bold shadow-xs"
-                      : "bg-teal/20 text-cream/80 hover:bg-teal/40"
-                  }`}
+                  className={ardySegmentClass({
+                    active: activeLayer === layer.id,
+                    tone: "dark",
+                  })}
                 >
                   {isAr ? layer.labelAr : layer.labelEn}
                 </button>

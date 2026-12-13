@@ -70,7 +70,7 @@ export default function StrategicImpact({ lang }: StrategicImpactProps) {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 sm:pb-12 border-b border-teal/15">
         <div className="max-w-3xl">
           <span className="font-mono text-xs text-teal font-semibold uppercase tracking-widest block mb-2">
-            {isAr ? "الأثر القومي للأمن المائي في مصر" : "STRATEGIC IMPACT // NATIONAL WATER SECURITY IN EGYPT"}
+            {isAr ? "الأثر القومي للأمن المائي في مصر" : "Strategic impact • National water security in Egypt"}
           </span>
           <h2 className="text-2xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-pine font-sans">
             {isAr ? "حلول هندسية لمواجهة تحديات ندرة المياه" : "Engineering Solutions for National Water Resilience"}
@@ -100,7 +100,7 @@ export default function StrategicImpact({ lang }: StrategicImpactProps) {
               {/* Massive Metric & Index Column (Span 4) */}
               <div className="lg:col-span-4 space-y-2">
                 <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider block">
-                  {item.index} // NATIONAL IMPACT
+                  {item.index} · National impact
                 </span>
                 <div className="text-5xl sm:text-6xl lg:text-7xl font-bold font-mono text-pine tracking-tight">
                   {isAr ? item.statAr : item.statEn}

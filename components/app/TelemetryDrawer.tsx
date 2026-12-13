@@ -15,6 +15,7 @@ import {
 import { Droplets, Sprout, Waves, Activity, Calendar, Cpu } from "lucide-react";
 import type { FieldRecord, FieldTelemetryResponse, TimeSeriesPoint } from "@/types/telemetry";
 import { RootSystemLineArt } from "../LineArt";
+import { ArdyButton } from "@/components/ui/ArdyUI";
 
 interface TelemetryDrawerProps {
   field: FieldRecord;
@@ -46,89 +47,95 @@ export default function TelemetryDrawer({
 
   return (
     <div className="space-y-10 mt-8">
-      {/* 1. Data Source & Physics Vector Ribbon */}
-      <div className="rounded-[24px] bg-[#002428] text-cream border border-teal/30 p-5 sm:p-7 shadow-xl space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-teal/25 pb-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] font-bold uppercase ${
-                telemetry.metadata.source === "gee_live"
-                  ? "bg-lime text-pine"
-                  : "bg-amber-400/20 text-amber-200 border border-amber-300/40"
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5" />
+      {/* 1. Calm Light-First Physics Vector Ribbon (White + Cream + Sage + Nile Teal) */}
+      <div className="rounded-xl bg-white text-pine border border-sage/80 p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-sage/60 pb-3.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-pine/85">
+            <Activity className="w-3.5 h-3.5 text-teal shrink-0" />
+            <span className="font-semibold text-pine">
               {telemetry.metadata.source === "gee_live"
-                ? "COPERNICUS S1/S2 LIVE"
-                : "FEED OFFLINE"}
+                ? isAr
+                  ? "بيانات Sentinel-1/2"
+                  : "Sentinel-1/2 telemetry"
+                : isAr
+                ? "البث غير متصل"
+                : "Feed offline"}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal/25 border border-teal/40 font-mono text-[11px] text-lime font-semibold">
-              <Cpu className="w-3.5 h-3.5" />
+            <span className="text-pine/35">·</span>
+            <span className="inline-flex items-center gap-1 text-pine/70">
+              <Cpu className="w-3.5 h-3.5 text-teal" />
               {telemetry.metadata.modelSource === "ml_service"
-                ? "ML Service Active"
-                : "WCM Baseline (Pending ML)"}
+                ? isAr
+                  ? "نموذج الذكاء الاصطناعي"
+                  : "ML inversion model"
+                : isAr
+                ? "نموذج سحابة الماء الفيزيائي"
+                : "Water Cloud Model baseline"}
             </span>
             {telemetry.metadata.cached && (
-              <span className="px-2.5 py-1 rounded-full bg-white/10 font-mono text-[10px] text-cream/75">
-                CACHED SNAPSHOT
-              </span>
+              <>
+                <span className="text-pine/35">·</span>
+                <span className="text-pine/55">
+                  {isAr ? "نسخة مخزنة" : "Cached"}
+                </span>
+              </>
             )}
           </div>
 
-          <div className="font-mono text-xs text-cream/75 flex flex-wrap items-center gap-4">
+          <div className="font-mono text-xs text-pine/70 flex flex-wrap items-center gap-4">
             <span>
-              S1 Pass: <strong className="text-lime">{inspectedPass?.date ?? telemetry.metadata.s1PassDate}</strong>
+              S1 Pass: <strong className="text-teal">{inspectedPass?.date ?? telemetry.metadata.s1PassDate}</strong>
             </span>
             <span>
-              S2 Optical: <strong className="text-cream">{telemetry.metadata.s2PassDate}</strong> ({telemetry.optical.cloudCoverPct}% cloud)
+              S2 Optical: <strong className="text-pine">{telemetry.metadata.s2PassDate}</strong> ({telemetry.optical.cloudCoverPct}% cloud)
             </span>
             {telemetry.metadata.era5Date && (
               <span>
-                ERA5-Land: <strong className="text-cream">{telemetry.metadata.era5Date}</strong>
+                ERA5-Land: <strong className="text-pine">{telemetry.metadata.era5Date}</strong>
               </span>
             )}
             <span>
-              Orbit: <strong className="text-cream">#{telemetry.metadata.orbitNumber}</strong>
+              Orbit: <strong className="text-pine">#{telemetry.metadata.orbitNumber}</strong>
             </span>
           </div>
         </div>
 
-        {/* Electromagnetic & WCM Inversion Readout Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 font-mono text-xs">
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">σ⁰_VV Total</span>
-            <strong className="text-base text-lime">{displayedVv} dB</strong>
+        {/* Electromagnetic & WCM Inversion Readout Grid (Soft Cream + Sage Cells) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3.5 font-mono text-xs">
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">σ⁰_VV Total</span>
+            <strong className="text-base text-teal">{displayedVv} dB</strong>
           </div>
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">σ⁰_VH Cross</span>
-            <strong className="text-base text-cream">{displayedVh} dB</strong>
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">σ⁰_VH Cross</span>
+            <strong className="text-base text-pine">{displayedVh} dB</strong>
           </div>
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">WCM σ⁰_soil</span>
-            <strong className="text-base text-sage">{telemetry.radar.sigma0_soil_db} dB</strong>
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">WCM σ⁰_soil</span>
+            <strong className="text-base text-teal">{telemetry.radar.sigma0_soil_db} dB</strong>
           </div>
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">Canopy τ² / LAI</span>
-            <strong className="text-base text-cream">
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">Canopy τ² / LAI</span>
+            <strong className="text-base text-pine">
               {telemetry.radar.tauSquared} / {telemetry.optical.laiEstimated}
             </strong>
           </div>
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">Bulk ε* / R₀</span>
-            <strong className="text-base text-lime">
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">Bulk ε* / R₀</span>
+            <strong className="text-base text-teal">
               {telemetry.radar.permittivityReal} / {telemetry.radar.fresnelR0}
             </strong>
           </div>
-          <div className="rounded-xl bg-[#001a1d] border border-teal/25 p-3">
-            <span className="text-[10px] text-cream/55 uppercase block">Skin Depth δ / θᵢ</span>
-            <strong className="text-base text-cream">
+          <div className="rounded-lg bg-cream/80 border border-sage/75 p-3">
+            <span className="text-[10px] text-pine/60 uppercase block">Skin Depth δ / θᵢ</span>
+            <strong className="text-base text-pine">
               {telemetry.radar.skinDepthCm} cm / {telemetry.radar.incidenceAngleDeg}°
             </strong>
           </div>
         </div>
 
         {telemetry.metadata.fallbackReason && (
-          <p className="text-[11px] font-mono text-amber-200/80 border-t border-teal/20 pt-3">
+          <p className="text-[11px] font-mono text-pine/70 border-t border-sage/60 pt-3">
             ℹ {telemetry.metadata.fallbackReason}
           </p>
         )}
@@ -136,11 +143,11 @@ export default function TelemetryDrawer({
 
       {/* 2. Fluid Unboxed 3-Column Agronomy Telemetry Ribbon (ARDY Signature Pattern) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12 pt-4 border-t border-teal/15">
-        {/* 01 // Volumetric Soil Moisture */}
+        {/* Volumetric Soil Moisture */}
         <div className="space-y-4">
-          <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
+          <span className="text-xs text-teal font-semibold flex items-center gap-2">
             <Droplets className="w-4 h-4 text-teal" />
-            01 // VOLUMETRIC MOISTURE (mᵥ)
+            {isAr ? "رطوبة التربة الحجمية" : "Volumetric soil moisture"}
           </span>
           <div className="text-5xl font-bold font-mono text-pine tracking-tight">
             {displayedVsm.toFixed(3)}{" "}
@@ -151,7 +158,7 @@ export default function TelemetryDrawer({
               <span>Crop Stress Index</span>
               <strong
                 className={
-                  telemetry.agronomy.cropStressIndex > 55 ? "text-[#c95d3e]" : "text-teal"
+                  telemetry.agronomy.cropStressIndex > 55 ? "text-danger" : "text-teal"
                 }
               >
                 {telemetry.agronomy.cropStressIndex} / 100
@@ -160,7 +167,7 @@ export default function TelemetryDrawer({
             <div className="w-full h-2 rounded-full bg-sage/40 overflow-hidden">
               <div
                 className={`h-full transition-all duration-500 ${
-                  telemetry.agronomy.cropStressIndex > 55 ? "bg-[#c95d3e]" : "bg-teal"
+                  telemetry.agronomy.cropStressIndex > 55 ? "bg-danger" : "bg-teal"
                 }`}
                 style={{ width: `${telemetry.agronomy.cropStressIndex}%` }}
               />
@@ -183,12 +190,12 @@ export default function TelemetryDrawer({
             </span>
           </div>
           {telemetry.agronomy.mlAnalytics && (
-            <div className="rounded-xl bg-pine/5 border border-teal/20 p-3 space-y-2 text-[11px] font-mono text-pine">
+            <div className="rounded-xl bg-sage/20 border border-sage/80 p-3 space-y-2 text-[11px] font-mono text-pine">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-teal uppercase">
                   {isAr ? "توقعات ML (٦ أيام)" : "ML 6-Day Forecast"}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-pine text-lime font-bold text-[10px]">
+                <span className="text-pine font-semibold text-[11px]">
                   {isAr
                     ? telemetry.agronomy.mlAnalytics.irrigationUrgencyAr
                     : telemetry.agronomy.mlAnalytics.irrigationUrgencyEn}
@@ -215,11 +222,11 @@ export default function TelemetryDrawer({
           )}
         </div>
 
-        {/* 02 // Canopy Fusion (NDVI & NDWI) */}
+        {/* Canopy Fusion */}
         <div className="space-y-4">
-          <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
+          <span className="text-xs text-teal font-semibold flex items-center gap-2">
             <Sprout className="w-4 h-4 text-teal" />
-            02 // CANOPY FUSION (NDVI &amp; NDWI)
+            {isAr ? "الغطاء النباتي (NDVI و NDWI)" : "Canopy health (NDVI & NDWI)"}
           </span>
           <div className="flex items-baseline gap-4 flex-wrap">
             <div className="text-5xl font-bold font-mono text-pine tracking-tight">
@@ -256,11 +263,11 @@ export default function TelemetryDrawer({
           </div>
         </div>
 
-        {/* 03 // Precision Replenishment Action */}
+        {/* Irrigation Recommendation */}
         <div className="space-y-4">
-          <span className="font-mono text-xs text-teal font-semibold uppercase tracking-wider flex items-center gap-2">
+          <span className="text-xs text-teal font-semibold flex items-center gap-2">
             <Waves className="w-4 h-4 text-teal" />
-            03 // REPLENISHMENT ACTION
+            {isAr ? "توصية الري" : "Irrigation recommendation"}
           </span>
           <div className="flex items-center gap-4">
             <RootSystemLineArt className="w-11 h-11 text-teal shrink-0" />
@@ -286,7 +293,7 @@ export default function TelemetryDrawer({
       </div>
 
       {/* 3. Multi-Temporal 90-Day Sentinel-1 / Sentinel-2 Chart */}
-      <div className="rounded-[28px] bg-white/75 border border-teal/20 p-5 sm:p-8 shadow-xs space-y-5">
+      <div className="rounded-2xl bg-white border border-sage/75 p-5 sm:p-8 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-teal/15 pb-4">
           <div>
             <span className="font-mono text-[11px] text-teal font-bold uppercase tracking-widest block">
@@ -310,13 +317,13 @@ export default function TelemetryDrawer({
               <span className="w-3 h-0.5 bg-[#00292d] border-b border-dashed inline-block" /> σ⁰_VV (dB)
             </span>
             {selectedPassDate && (
-              <button
-                type="button"
+              <ArdyButton
+                variant="primary"
+                size="sm"
                 onClick={() => onSelectPassDate(null)}
-                className="px-2.5 py-1 rounded-lg bg-pine text-lime font-bold cursor-pointer"
               >
                 Reset to Latest ({telemetry.metadata.s1PassDate})
-              </button>
+              </ArdyButton>
             )}
           </div>
         </div>
@@ -440,15 +447,15 @@ export default function TelemetryDrawer({
           tabIndex={0}
           role="region"
           aria-labelledby={tableCaptionId}
-          className="ardy-table-wrapper border border-teal/20 bg-white/80 shadow-xs"
+          className="ardy-table-wrapper border border-sage/75 bg-white shadow-xs"
         >
           <table className="ardy-table text-left font-mono text-xs">
             <caption className="sr-only">
               Multi-temporal Sentinel-1 SAR and Sentinel-2 optical measurements for {field.nameEn}
             </caption>
-            <thead className="bg-[#002428] text-cream">
+            <thead className="bg-sage/30 text-pine border-b border-sage">
               <tr>
-                <th scope="col" className="px-4 py-3 font-semibold text-lime">
+                <th scope="col" className="px-4 py-3 font-semibold text-pine">
                   Pass Date
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
@@ -463,12 +470,12 @@ export default function TelemetryDrawer({
                 <th scope="col" className="px-4 py-3 font-semibold">
                   S2 NDWI
                 </th>
-                <th scope="col" className="px-4 py-3 font-semibold text-lime">
+                <th scope="col" className="px-4 py-3 font-semibold text-teal">
                   VSM mᵥ (m³/m³)
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-teal/15">
+            <tbody className="divide-y divide-sage/55">
               {[...telemetry.timeSeries].reverse().map((row) => {
                 const isSelected =
                   selectedPassDate === row.date ||
@@ -486,7 +493,7 @@ export default function TelemetryDrawer({
                     <th
                       scope="row"
                       className={`px-4 py-3 font-bold ${
-                        isSelected ? "bg-[#e7f0c2] text-pine" : "bg-cream/95 text-pine"
+                        isSelected ? "bg-lime/25 text-pine" : "bg-cream/95 text-pine"
                       }`}
                     >
                       {row.date}

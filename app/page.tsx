@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
-import Radar3DSection from "@/components/Radar3DSection";
+// Temporarily disabled to save WebGL/3D bundle resources; live FieldMonitor covers real satellite telemetry
+// import Radar3DSection from "@/components/Radar3DSection";
 import FieldMonitor from "@/components/FieldMonitor";
 import ResearchLab from "@/components/ResearchLab";
 import EquationsNotebook from "@/components/EquationsNotebook";
@@ -39,8 +40,8 @@ export default function Home() {
       {/* 2. Clean Editorial Hero with Golden-Hour Farmland Background & Contact */}
       <Hero lang={lang} />
 
-      {/* 3. Interactive 3D C-Band SAR & Corn Field Digital Twin */}
-      <Radar3DSection lang={lang} />
+      {/* 3. Interactive 3D C-Band SAR & Corn Field Digital Twin (temporarily disabled) */}
+      {/* <Radar3DSection lang={lang} /> */}
 
       {/* 3. Tactical Field Telemetry & Agronomy Monitor */}
       <FieldMonitor lang={lang} />

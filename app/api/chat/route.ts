@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import type { ChatRequestPayload } from "@/types/telemetry";
+import { getServerSession } from "@/lib/auth/server";
+import {
+  checkSlidingWindowRateLimit,
+  getClientIp,
+  readGuestDemoChatQuota,
+  writeGuestDemoChatQuotaCookie,
+} from "@/lib/auth/rate-limit";
 import {
   clearChatMessages,
+  countUserDailyChatMessages,
   getChatMessages,
+  getFieldById,
   getFieldIotReadings,
   saveChatExchange,
 } from "@/lib/repository";
 
-/**
- * Resolves the unified ARDY ML & AI chat endpoint on the server.
- * Priority:
- *  1. CHAT_SERVICE_URL (explicit override, e.g. http://127.0.0.1:8000/chat)
- *  2. Derived from ML_SERVICE_URL origin (e.g. https://ml.ardy.app/predict/soil-moisture -> https://ml.ardy.app/chat)
- */
 function resolveChatServiceUrl(): string | null {
   const explicit = process.env.CHAT_SERVICE_URL?.trim();
   if (explicit) return explicit;
@@ -35,15 +38,32 @@ export async function GET(req: NextRequest) {
   await connection();
   const conversationId = req.nextUrl.searchParams.get("conversationId")?.trim();
   const configured = Boolean(resolveChatServiceUrl());
+  const session = await getServerSession();
 
-  if (!conversationId || conversationId.length > 100) {
+  // Signed-out guests run strictly in ephemeral demo mode (zero Neon DB reads)
+  if (!session.isAuthenticated || !session.user) {
+    const guestDemoChat = readGuestDemoChatQuota(req);
+    return NextResponse.json({
+      conversationId: conversationId || "demo-ephemeral",
+      messages: [],
+      storage: "ephemeral_demo",
+      configured,
+      guestDemoChat,
+    });
+  }
+
+  if (!conversationId || conversationId.length > 120) {
     return NextResponse.json(
-      { error: "conversationId query parameter (1-100 chars) is required.", configured },
+      { error: "conversationId query parameter (1-120 chars) is required.", configured },
       { status: 400 }
     );
   }
 
-  const { messages, storage } = await getChatMessages(conversationId, 30);
+  const { messages, storage } = await getChatMessages(
+    conversationId,
+    session.user.id,
+    30
+  );
   return NextResponse.json({
     conversationId,
     messages,
@@ -55,19 +75,19 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   await connection();
   try {
-    const body = (await req.json()) as Partial<ChatRequestPayload>;
-    const conversationId = typeof body.conversationId === "string" ? body.conversationId.trim() : "";
-    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const session = await getServerSession();
+    const scope = {
+      userId: session.user?.id ?? null,
+      isSuperAdmin: session.isSuperAdmin,
+    };
 
-    if (!conversationId || conversationId.length > 100) {
-      return NextResponse.json(
-        {
-          error: "Valid conversationId (1-100 chars) is required.",
-          errorAr: "معرّف المحادثة غير صالح.",
-        },
-        { status: 400 }
-      );
-    }
+    const body = (await req.json()) as Partial<ChatRequestPayload> & {
+      ephemeralHistory?: Array<{ role?: string; content?: string }>;
+    };
+
+    const conversationId =
+      typeof body.conversationId === "string" ? body.conversationId.trim() : "";
+    const message = typeof body.message === "string" ? body.message.trim() : "";
 
     if (!message || message.length > 4000) {
       return NextResponse.json(
@@ -85,29 +105,133 @@ export async function POST(req: NextRequest) {
         {
           code: "CHAT_NOT_CONFIGURED",
           error: "ARDY AI service URL is not configured on the server yet.",
-          errorAr: "خدمة المساعد الذكي غير مرتبطة بالخادم حالياً. أضف ML_SERVICE_URL أو CHAT_SERVICE_URL.",
+          errorAr:
+            "خدمة المساعد الذكي غير مرتبطة بالخادم حالياً. أضف ML_SERVICE_URL أو CHAT_SERVICE_URL.",
         },
         { status: 503 }
       );
     }
 
-    // 1. Load durable Neon Postgres conversation history
-    const { messages: savedHistory } = await getChatMessages(conversationId, 20);
-    const historyPayload = savedHistory.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    // Validate field access strictly so neither guests nor other tenants can inject private fieldIds
+    const requestedFieldId = (body.fieldId ?? body.field?.id ?? "").trim();
+    const authorizedField = requestedFieldId
+      ? await getFieldById(requestedFieldId, scope)
+      : null;
 
-    // 2. Attach real in-situ IoT sensor readings from Neon Postgres if field has any
+    if (requestedFieldId && !authorizedField) {
+      return NextResponse.json(
+        {
+          error: "Requested field is not accessible.",
+          errorAr: "الحقل المطلوب غير متاح لهذا الحساب.",
+        },
+        { status: 404 }
+      );
+    }
+
+    let historyPayload: Array<{ role: string; content: string }> = [];
+    let nextGuestUsedCount: number | null = null;
+
+    if (!session.isAuthenticated || !session.user) {
+      // ── GUEST PUBLIC DEMO PATH: 3 Ephemeral Turns on Preset Demo Fields Only (0 DB Writes) ──
+      if (!authorizedField || !authorizedField.isPreset) {
+        return NextResponse.json(
+          {
+            code: "AUTH_REQUIRED",
+            error: "Sign in to ask ARDY AI about custom fields. Demo chat is available on pre-loaded Demo Pilot Fields.",
+            errorAr: "سجّل الدخول لسؤال المساعد عن الحقول الخاصة. المحادثة التجريبية متاحة للحقول التجريبية الجاهزة.",
+          },
+          { status: 401 }
+        );
+      }
+
+      const guestQuota = readGuestDemoChatQuota(req);
+      const ip = getClientIp(req);
+      const ipGuard = checkSlidingWindowRateLimit(
+        `chat_guest_ip:${ip}`,
+        6,
+        24 * 60 * 60 * 1000
+      );
+
+      if (guestQuota.remaining <= 0 || !ipGuard.allowed) {
+        return NextResponse.json(
+          {
+            code: "DEMO_CHAT_LIMIT_REACHED",
+            error: "You have used all 3 free demo questions. Sign in for free to keep chatting and save private history per field.",
+            errorAr: "لقد استهلكت الأسئلة التجريبية الثلاثة المجانية. سجّل الدخول مجاناً لمواصلة المحادثة وحفظ سجل حقولك الخاص.",
+            guestDemoChat: {
+              used: guestQuota.limit,
+              limit: guestQuota.limit,
+              remaining: 0,
+            },
+          },
+          { status: 403 }
+        );
+      }
+
+      // Accept bounded, sanitized ephemeral turns from client state (never persisted to Neon)
+      if (Array.isArray(body.ephemeralHistory)) {
+        historyPayload = body.ephemeralHistory
+          .slice(-6)
+          .filter(
+            (m) =>
+              (m?.role === "user" || m?.role === "assistant") &&
+              typeof m?.content === "string" &&
+              m.content.trim().length > 0
+          )
+          .map((m) => ({
+            role: m.role as string,
+            content: (m.content as string).trim().slice(0, 1500),
+          }));
+      }
+
+      nextGuestUsedCount = guestQuota.used + 1;
+    } else {
+      // ── AUTHENTICATED USER PATH: Strictly Owner-Scoped Persistent Neon History ──
+      if (!conversationId || conversationId.length > 120) {
+        return NextResponse.json(
+          {
+            error: "Valid conversationId (1-120 chars) is required.",
+            errorAr: "معرّف المحادثة غير صالح.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!session.isSuperAdmin) {
+        const dailyCount = await countUserDailyChatMessages(session.user.id);
+        if (dailyCount >= session.entitlements.dailyAiMessages) {
+          return NextResponse.json(
+            {
+              code: "QUOTA_DAILY_CHAT",
+              error: `Daily AI assistant limit reached (${session.entitlements.dailyAiMessages} messages/day).`,
+              errorAr: `تم بلوغ الحد اليومي للمساعد الذكي (${session.entitlements.dailyAiMessages} رسالة/يوم).`,
+            },
+            { status: 429 }
+          );
+        }
+      }
+
+      const { messages: savedHistory } = await getChatMessages(
+        conversationId,
+        session.user.id,
+        20
+      );
+      historyPayload = savedHistory.map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+    }
+
+    // Attach real in-situ IoT sensor readings strictly for authorized fields
     let iotReadings = Array.isArray(body.iotReadings) ? body.iotReadings : undefined;
-    if ((!iotReadings || iotReadings.length === 0) && body.fieldId) {
-      const dbReadings = await getFieldIotReadings(body.fieldId, 5);
+    if ((!iotReadings || iotReadings.length === 0) && authorizedField) {
+      const dbReadings = await getFieldIotReadings(authorizedField.id, 5, scope);
       if (dbReadings.length > 0) {
         iotReadings = dbReadings;
       }
     }
 
-    // 3. Strip heavy map tile URLs before forwarding telemetry to Python AI service
+    // Strip heavy map tile URLs before forwarding telemetry to Python AI service
     let cleanTelemetry: Record<string, unknown> | undefined;
     if (body.telemetry && typeof body.telemetry === "object") {
       const { metadata, radar, optical, agronomy, timeSeries } = body.telemetry;
@@ -115,10 +239,26 @@ export async function POST(req: NextRequest) {
     }
 
     const upstreamPayload = {
-      conversation_id: conversationId,
+      conversation_id: session.user
+        ? `u:${session.user.id}:${conversationId}`
+        : "demo-ephemeral",
       message,
-      field_id: body.fieldId ?? body.field?.id ?? null,
-      field: body.field ?? null,
+      field_id: authorizedField?.id ?? null,
+      field: authorizedField
+        ? {
+            id: authorizedField.id,
+            slug: authorizedField.slug,
+            nameEn: authorizedField.nameEn,
+            nameAr: authorizedField.nameAr,
+            region: authorizedField.region,
+            soilType: authorizedField.soilType,
+            cropType: authorizedField.cropType,
+            areaHectares: authorizedField.areaHectares,
+            areaFeddans: authorizedField.areaFeddans,
+            centroid: authorizedField.centroid,
+            isPreset: authorizedField.isPreset,
+          }
+        : body.field ?? null,
       telemetry: cleanTelemetry ?? null,
       iotReadings: iotReadings?.map((r) => ({
         nodeCode: r.nodeCode,
@@ -169,7 +309,9 @@ export async function POST(req: NextRequest) {
     clearTimeout(timeout);
 
     if (!upstreamRes.ok) {
-      const upstreamErr = (await upstreamRes.json().catch(() => ({}))) as { detail?: string };
+      const upstreamErr = (await upstreamRes.json().catch(() => ({}))) as {
+        detail?: string;
+      };
       const isMissingGroq =
         upstreamRes.status === 500 &&
         typeof upstreamErr.detail === "string" &&
@@ -184,7 +326,14 @@ export async function POST(req: NextRequest) {
             ? "مفتاح GROQ_API_KEY غير مُضاف بعد في إعدادات خدمة الذكاء الاصطناعي."
             : "تعذّر معالجة سؤالك حالياً، يرجى المحاولة مرة أخرى بعد لحظات.",
         },
-        { status: upstreamRes.status === 401 ? 502 : upstreamRes.status >= 500 ? 502 : upstreamRes.status }
+        {
+          status:
+            upstreamRes.status === 401
+              ? 502
+              : upstreamRes.status >= 500
+              ? 502
+              : upstreamRes.status,
+        }
       );
     }
 
@@ -206,9 +355,30 @@ export async function POST(req: NextRequest) {
     }
 
     const modelName = data.model || "ardy-ai";
+
+    // Guest response: zero Neon DB writes + increment HMAC-signed quota cookie
+    if (!session.isAuthenticated || !session.user) {
+      const used = nextGuestUsedCount ?? 1;
+      const limit = session.entitlements.guestDemoChatLimit;
+      const remaining = Math.max(0, limit - used);
+      const res = NextResponse.json({
+        status: "success",
+        model: modelName,
+        conversationId: "demo-ephemeral",
+        answer: data.answer.trim(),
+        storage: "ephemeral_demo" as const,
+        createdAt: new Date().toISOString(),
+        guestDemoChat: { used, limit, remaining },
+      });
+      writeGuestDemoChatQuotaCookie(res, used);
+      return res;
+    }
+
+    // Authenticated response: persist strictly under session.user.id
     const saved = await saveChatExchange({
+      ownerId: session.user.id,
       conversationId,
-      fieldId: body.fieldId ?? body.field?.id ?? null,
+      fieldId: authorizedField?.id ?? null,
       userMessage: message,
       assistantMessage: data.answer.trim(),
       model: modelName,
@@ -236,15 +406,26 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   await connection();
+  const session = await getServerSession();
   const conversationId = req.nextUrl.searchParams.get("conversationId")?.trim();
-  if (!conversationId || conversationId.length > 100) {
+
+  if (!session.isAuthenticated || !session.user) {
+    return NextResponse.json({
+      status: "success",
+      conversationId: conversationId || "demo-ephemeral",
+      cleared: true,
+      storage: "ephemeral_demo",
+    });
+  }
+
+  if (!conversationId || conversationId.length > 120) {
     return NextResponse.json(
       { error: "conversationId query parameter is required." },
       { status: 400 }
     );
   }
 
-  const { storage } = await clearChatMessages(conversationId);
+  const { storage } = await clearChatMessages(conversationId, session.user.id);
   return NextResponse.json({
     status: "success",
     conversationId,
@@ -252,4 +433,3 @@ export async function DELETE(req: NextRequest) {
     storage,
   });
 }
-

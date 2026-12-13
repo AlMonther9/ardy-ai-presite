@@ -28,3 +28,7 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## ARDY Design System
+
+Before creating or editing any UI in `ardy-ai`, read `docs/DESIGN_SYSTEM.md` and use the shared primitives in `components/ui/ArdyUI.tsx` (`ArdyButton`, `ArdyButtonLink`, `ardyTabClass`, `ardySegmentClass`, `ArdyCard`). Follow the strict 5-color brand palette (`#f9f4ee` Cream, `#c2d6c8` Sage, `#c3db5f` Leaf Lime, `#3c756f` Nile Teal, `#00292d` Deep Pine + White + `#b44335` danger): airy Cream/White/Sage cards (no heavy dark-pine card slabs on light pages), Deep Pine primary buttons on light surfaces (`bg-pine text-cream hover:bg-teal`), flat Leaf Lime primary buttons on dark/map surfaces (`bg-lime text-pine hover:bg-cream`), Deep Pine selected tabs & selected field rows with Leaf Lime accents, zero AI-slop badges/pills, zero pulsing or glowing dots, no `//` sci-fi headers, and `ArdySkeleton` loaders instead of circular spinners.

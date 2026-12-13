@@ -534,7 +534,7 @@ export default function FieldMapCanvas({
           <button
             type="button"
             onClick={onStartDraw}
-            className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-lime text-pine font-bold text-xs shadow-lg hover:bg-cream transition-colors cursor-pointer"
+            className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-lime hover:bg-cream text-pine font-semibold text-xs shadow-sm transition-colors cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5" />
             <span>{isAr ? "رسم حقل جديد على الخريطة" : "+ Draw New Field"}</span>
