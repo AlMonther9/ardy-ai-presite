@@ -1,5 +1,5 @@
 # Build and deploy the production Next.js app to Azure App Service
-# The deployment package is assembled explicitly so .next is included without uploading .git or env files.
+# Deploy the standalone server output to avoid relying on the root node_modules/.bin/next shim.
 
 name: Build and deploy Node.js app to Azure Web App - Ardi-platform
 
@@ -32,14 +32,22 @@ jobs:
           npm run build
           npm run test --if-present
 
-      - name: Prepare Azure deployment package
+      - name: Prepare Azure standalone deployment package
         run: |
           rm -rf deploy
           mkdir -p deploy
-          cp -a .next node_modules public prisma package.json package-lock.json next.config.ts deploy/
-          test -f deploy/.next/BUILD_ID
-          test -f deploy/node_modules/next/package.json
-          echo "Deployment package prepared with the Next.js production build."
+          test -f .next/standalone/server.js
+          cp -a .next/standalone/. deploy/
+          if [ -d .next/static ]; then
+            mkdir -p deploy/.next
+            cp -a .next/static deploy/.next/static
+          fi
+          if [ -d public ]; then
+            cp -a public deploy/public
+          fi
+          test -f deploy/server.js
+          test -d deploy/.next
+          echo "Standalone deployment package prepared."
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
@@ -69,6 +77,19 @@ jobs:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_9100F77EB5BB4257BB47D168301118C9 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_0C2C93A4ED0E4FEAB73EB54034167238 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_D40E44A59E034F8A8817CCFC0FC02DDD }}
+
+      - name: Configure Azure startup command
+        run: |
+          RESOURCE_GROUP=$(az webapp show --name 'Ardi-platform' --query resourceGroup --output tsv)
+          if [ -z "$RESOURCE_GROUP" ]; then
+            echo "Could not determine the resource group for Ardi-platform."
+            exit 1
+          fi
+          az webapp config set \
+            --resource-group "$RESOURCE_GROUP" \
+            --name 'Ardi-platform' \
+            --startup-file "node server.js"
+          echo "Azure startup command configured to node server.js."
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
