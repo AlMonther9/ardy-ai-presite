@@ -80,11 +80,13 @@ jobs:
 
       - name: Configure Azure startup command
         run: |
-          RESOURCE_GROUP=$(az webapp show --name 'Ardi-platform' --query resourceGroup --output tsv)
-          if [ -z "$RESOURCE_GROUP" ]; then
-            echo "Could not determine the resource group for Ardi-platform."
+          RESOURCE_GROUP=$(az webapp list --query "[?name=='Ardi-platform'].resourceGroup | [0]" --output tsv)
+          if [ -z "$RESOURCE_GROUP" ] || [ "$RESOURCE_GROUP" = "None" ]; then
+            echo "Could not determine the resource group for Ardi-platform in the current subscription."
+            az webapp list --query "[].{name:name,resourceGroup:resourceGroup}" --output table
             exit 1
           fi
+          echo "Found App Service resource group: $RESOURCE_GROUP"
           az webapp config set \
             --resource-group "$RESOURCE_GROUP" \
             --name 'Ardi-platform' \
