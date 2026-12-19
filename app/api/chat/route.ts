@@ -394,7 +394,12 @@ export async function POST(req: NextRequest) {
       createdAt: saved.createdAt,
     });
   } catch (err) {
-    console.error("[POST /api/chat] Error:", err);
+    const e = err as { name?: string; code?: string; message?: string };
+    console.error("[POST /api/chat] Error details:", {
+      name: e?.name,
+      code: e?.code,
+      message: e?.message?.slice(0, 500),
+    });
     return NextResponse.json(
       {
         error: "Unexpected chat proxy error.",
