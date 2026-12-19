@@ -24,7 +24,12 @@ export async function GET() {
       isSuperAdmin: session.isSuperAdmin,
     });
   } catch (err) {
-    console.error("[GET /api/fields] Error:", err);
+    const e = err as { name?: string; code?: string; message?: string };
+    console.error("[GET /api/fields] Error details:", {
+      name: e?.name,
+      code: e?.code,
+      message: e?.message?.slice(0, 500),
+    });
     return NextResponse.json(
       { error: "Failed to load field registry" },
       { status: 500 }
@@ -133,7 +138,12 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ field }, { status: 201 });
   } catch (err) {
-    console.error("[POST /api/fields] Error:", err);
+    const e = err as { name?: string; code?: string; message?: string };
+    console.error("[POST /api/fields] Error details:", {
+      name: e?.name,
+      code: e?.code,
+      message: e?.message?.slice(0, 500),
+    });
     return NextResponse.json(
       {
         error: "Failed to save field polygon",
