@@ -24,6 +24,11 @@ export function isPooledConnection(): boolean {
 function getPool(): Pool | null {
   if (!isDatabaseConfigured()) return null;
   if (!globalForPrisma.pgPool) {
+    try {
+      console.log("[db] DATABASE_URL host:", new URL(process.env.DATABASE_URL!).host);
+    } catch {
+      console.error("[db] DATABASE_URL is not a valid URL");
+    }
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 10,
